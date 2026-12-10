@@ -18,6 +18,7 @@
     ./bitwarden
     ./brave
     ./btop
+    ./cache-limits
     ./charles-proxy
     ./claude-code
     ./cursor-editor
@@ -48,6 +49,7 @@
     ./todoist
     ./utm
     ./wezterm
+    ./worktree-cleanup
     ./xcode
     ./yazi
     ./zoom

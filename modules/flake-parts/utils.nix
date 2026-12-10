@@ -86,6 +86,39 @@
       '';
   };
 
+  # A `schedule` option: launchd StartCalendarInterval entries, read by mkScheduledJob.
+  mkScheduleOption = default:
+    lib.mkOption {
+      type = lib.types.listOf (lib.types.attrsOf lib.types.int);
+      inherit default;
+      description = ''
+        When it runs: launchd `StartCalendarInterval` entries (`Minute`, `Hour`, `Day`, `Weekday`,
+        `Month`). A run missed while the Mac slept happens when it wakes.
+      '';
+    };
+
+  # A user launchd agent that runs `command` (a list) on `schedule`, appending to ~/Library/Logs/<name>.log.
+  mkScheduledJob = {
+    name,
+    command,
+    schedule,
+  }:
+    mkHomeManagerUser ({config, ...}: let
+      log = "${config.home.homeDirectory}/Library/Logs/${name}.log";
+    in {
+      launchd.agents.${name} = {
+        enable = true;
+        config = {
+          ProgramArguments = command;
+          StartCalendarInterval = schedule;
+          StandardOutPath = log;
+          StandardErrorPath = log;
+          ProcessType = "Background";
+          LowPriorityIO = true;
+        };
+      };
+    });
+
   mkPlatformConfig = {
     base ? {},
     nixos ? {},
