@@ -54,6 +54,18 @@ in {
   applications = {
     # zsh, starship, fzf, zoxide, tmux, git, jj and the other CLI basics are on by default.
     fzf.searchPaths = ["$HOME/code/" "$HOME/Documents/"];
+    worktree-cleanup = {
+      enable = true;
+      roots = ["~/code"];
+    };
+    cache-limits = {
+      enable = true;
+      caches.go-build = {
+        path = "~/Library/Caches/go-build";
+        maxSize = 30;
+      };
+    };
+    direnv.prune.enable = true;
     wezterm = {
       enable = true;
       # wezsesh loads from a local checkout of its repo, which this machine doesn't have.
@@ -69,6 +81,7 @@ in {
       enable = true;
       # Stays on Docker 29 when nixpkgs-unstable moves `docker` to the next major version.
       package = pkgs.docker_29;
+      prune.enable = true;
     };
     github-cli.enable = true;
     neovim = {

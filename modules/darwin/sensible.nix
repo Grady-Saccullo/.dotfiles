@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   me,
   inputs,
@@ -10,6 +11,7 @@ in rec {
     (inputs.nix-homebrew.darwinModules.nix-homebrew)
     ../shared/nix.nix
     ../switch
+    ./nix-gc-user.nix
   ];
 
   users.users.${me.user} = {
@@ -27,7 +29,7 @@ in rec {
           Minute = 0;
         }
       ];
-      options = "--delete-older-than 7d";
+      options = lib.mkDefault "--delete-older-than 7d";
     };
 
     optimise = {

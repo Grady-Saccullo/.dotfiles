@@ -22,8 +22,9 @@ still builds.
   line such as `applications.wezterm.enable = true;`. The module installs the app (from nixpkgs, a
   Homebrew cask or the Mac App Store) and sets up its config.
 - **macOS defaults** (`modules/darwin/sensible.nix`). Nix settings (flakes, weekly garbage
-  collection), Homebrew managed through nix-homebrew with pinned taps, Touch ID for `sudo`, zsh as
-  the login shell, and preferences for the Dock, Finder, trackpad and keyboard.
+  collection of the system's generations and, in `modules/darwin/nix-gc-user.nix`, your own),
+  Homebrew managed through nix-homebrew with pinned taps, Touch ID for `sudo`, zsh as the login
+  shell, and preferences for the Dock, Finder, trackpad and keyboard.
 - **Shared settings between apps** (`modules/{ai,browser,codesign,identity,secrets,shell}/`).
   Values that several apps need are set once and picked up by the app that uses them: your name and
   email (git, jj), shell aliases (zsh), browser extensions (Brave), AI tool setup (Claude Code), how
@@ -231,7 +232,7 @@ the options, the input format and a complete example.
 | `modules/flake-parts/` | Extra flake outputs, the dev shell, the script wiring, and `utils.nix` (helpers the modules use). |
 | `overlays/` | Changes to the package set, currently `pkgs.channels`. |
 | `templates/` | Project templates (a Zig flake). |
-| `tests/` | Tests for `nix run .#switch`, the secrets hook plumbing and app re-signing, run with `/bin/bash -e tests/switch.sh`, `/bin/bash -e tests/secrets.sh` and `/bin/bash -e tests/codesign.sh`. |
+| `tests/` | Tests for `nix run .#switch`, the secrets hook plumbing, app re-signing and the scheduled cleanups, each run with `/bin/bash -e tests/<name>.sh`: `switch`, `secrets`, `codesign`, `worktree-cleanup`, `cache-limits`, `direnv-prune`, `docker-prune` and `xcode-cleanup`. |
 
 ### App modules
 
