@@ -1,3 +1,4 @@
 #!/bin/bash -e
 
-alejandra .
+# Formats the flake it is run in with treefmt (modules/flake-parts/formatter.nix).
+exec treefmt "$@"

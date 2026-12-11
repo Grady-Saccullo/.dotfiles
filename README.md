@@ -46,7 +46,7 @@ To work on the framework itself:
 git clone https://github.com/Grady-Saccullo/.dotfiles ~/.dotfiles
 cd ~/.dotfiles
 nix run .#test example     # build the test host and run a darwin-rebuild check
-nix run .#format           # format the Nix files with alejandra
+nix run .#format           # format every file type (treefmt); `nix fmt` does the same
 ```
 
 To set up a real machine, create your own flake that uses this one (next section), then run
