@@ -81,6 +81,7 @@
         ./modules/flake-parts/flake.nix
         ./modules/flake-parts/devshells.nix
         ./modules/flake-parts/apps.nix
+        ./modules/flake-parts/formatter.nix
       ];
 
       systems = ["aarch64-darwin" "aarch64-linux"];
