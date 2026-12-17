@@ -37,6 +37,7 @@
     ./jq
     ./neovim
     ./podman
+    ./python3
     ./raycast
     ./ripgrep
     ./slack

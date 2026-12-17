@@ -103,6 +103,29 @@ utils.mkAppModule {
           ''
           + "\n"
           + lib.concatStringsSep "\n" (lib.attrValues config.shell.init);
+        # `.zshenv` is read by every zsh, so by the shells that coding agents and scripts start.
+        # `initContent` only reaches the prompt.
+        envExtra = ''
+          if [[ ! -o interactive ]]; then
+            # Agents write bash: an unmatched glob stays as typed, so `grep --include=*.go` runs.
+            setopt NO_NOMATCH
+
+            # Inside a Nix dev shell `sed` is GNU, which takes the empty suffix of BSD's
+            # in-place flag as its script. Dropping it there makes both spellings work.
+            sed() {
+              local -a args=("$@")
+              local i
+              for ((i = 1; i < $#args; i++)); do
+                [[ $args[i] == -- ]] && break
+                if [[ $args[i] =~ '^-[A-Za-z]*i$' && -z $args[i+1] ]]; then
+                  command sed --version >/dev/null 2>&1 && args[i+1]=()
+                  break
+                fi
+              done
+              command sed "''${args[@]}"
+            }
+          fi
+        '';
         autosuggestion.enable = true;
         syntaxHighlighting.enable = true;
       };
