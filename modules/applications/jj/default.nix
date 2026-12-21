@@ -50,70 +50,72 @@ in
       package = lib.mkPackageOption pkgs "jujutsu" {};
     };
   } (cfg:
-    (utils.mkHomeManagerUser {
-      home.packages = [pkgs.mergiraf pkgs.jjui];
-      programs.jujutsu = {
-        enable = true;
-        package = cfg.package;
-        settings = {
-          user = {
-            name = config.identity.name;
-            email = config.identity.email;
-          };
-          ui = {
-            default-command = "log";
-            diff-formatter = ":git";
-            pager = "delta";
-            # jj ships the mergiraf tool definition; only the binary and the selection are ours.
-            merge-editor = "mergiraf";
-            diff-editor =
-              if config.applications.neovim.enable
-              then ["nvim" "-c" "HunkDiffEditor $left $right $output"]
-              else ":builtin";
-            # hunk.nvim shows its own help; the JJ-INSTRUCTIONS file is noise in its tree.
-            diff-instructions = lib.mkIf config.applications.neovim.enable false;
-          };
-          # hunk.nvim as a directory diff tool: `jj diff --tool hunk`. Neovim is wrapped in sh so it
-          # owns the tty while jj captures the tool's output.
-          merge-tools.hunk = lib.mkIf config.applications.neovim.enable {
-            program = "sh";
-            diff-invocation-mode = "dir";
-            diff-do-chdir = false;
-            conflict-marker-style = "snapshot";
-            diff-args = ["-c" "exec nvim -c \"HunkDiffView $1 $2\" </dev/tty >/dev/tty" "hunk-difftool" "$left" "$right"];
-          };
-          # Interactive fallback when mergiraf cannot resolve: `jj resolve --tool diffview`.
-          merge-tools.diffview = lib.mkIf config.applications.neovim.enable {
-            program = "nvim";
-            merge-args = ["-c" "DiffviewMergeFiles $output $base $left $right"];
-            merge-tool-edits-conflict-markers = true;
-            conflict-marker-style = "git";
-          };
-          git = {
-            push-bookmark-prefix = "gs/";
-          };
-          revset-aliases = {
-            "closest_bookmark(to)" = "heads(::to & bookmarks())";
-          };
-          aliases = {
-            # Moves the nearest bookmark up to the parent of the working copy, the usual pre-push step.
-            tug = ["bookmark" "move" "--from" "closest_bookmark(@-)" "--to" "@-"];
+    lib.mkMerge [
+      (utils.mkHomeManagerUser {
+        home.packages = [pkgs.mergiraf pkgs.jjui];
+        programs.jujutsu = {
+          enable = true;
+          package = cfg.package;
+          settings = {
+            user = {
+              name = config.identity.name;
+              email = config.identity.email;
+            };
+            ui = {
+              default-command = "log";
+              diff-formatter = ":git";
+              pager = "delta";
+              # jj ships the mergiraf tool definition; only the binary and the selection are ours.
+              merge-editor = "mergiraf";
+              diff-editor =
+                if config.applications.neovim.enable
+                then ["nvim" "-c" "HunkDiffEditor $left $right $output"]
+                else ":builtin";
+              # hunk.nvim shows its own help; the JJ-INSTRUCTIONS file is noise in its tree.
+              diff-instructions = lib.mkIf config.applications.neovim.enable false;
+            };
+            # hunk.nvim as a directory diff tool: `jj diff --tool hunk`. Neovim is wrapped in sh so it
+            # owns the tty while jj captures the tool's output.
+            merge-tools.hunk = lib.mkIf config.applications.neovim.enable {
+              program = "sh";
+              diff-invocation-mode = "dir";
+              diff-do-chdir = false;
+              conflict-marker-style = "snapshot";
+              diff-args = ["-c" "exec nvim -c \"HunkDiffView $1 $2\" </dev/tty >/dev/tty" "hunk-difftool" "$left" "$right"];
+            };
+            # Interactive fallback when mergiraf cannot resolve: `jj resolve --tool diffview`.
+            merge-tools.diffview = lib.mkIf config.applications.neovim.enable {
+              program = "nvim";
+              merge-args = ["-c" "DiffviewMergeFiles $output $base $left $right"];
+              merge-tool-edits-conflict-markers = true;
+              conflict-marker-style = "git";
+            };
+            git = {
+              push-bookmark-prefix = "gs/";
+            };
+            revset-aliases = {
+              "closest_bookmark(to)" = "heads(::to & bookmarks())";
+            };
+            aliases = {
+              # Moves the nearest bookmark up to the parent of the working copy, the usual pre-push step.
+              tug = ["bookmark" "move" "--from" "closest_bookmark(@-)" "--to" "@-"];
+            };
           };
         };
-      };
-    })
-    // {
-      shell.aliases.j = "jj";
+      })
+      {
+        shell.aliases.j = "jj";
 
-      ai.skills.jj-gh-pr = {
-        source = ./skills/jj-gh-pr;
-        description = "opens GitHub PRs from jj bookmarks";
-      };
+        ai.skills.jj-gh-pr = {
+          source = ./skills/jj-gh-pr;
+          description = "opens GitHub PRs from jj bookmarks";
+        };
 
-      ai.hooks.jj-pre-edit-warning = {
-        event = "PreToolUse";
-        matcher = "Edit|Write|MultiEdit";
-        script = preEditHookScript;
-        description = "warns when editing while @ is at a pushed jj bookmark";
-      };
-    })
+        ai.hooks.jj-pre-edit-warning = {
+          event = "PreToolUse";
+          matcher = "Edit|Write|MultiEdit";
+          script = preEditHookScript;
+          description = "warns when editing while @ is at a pushed jj bookmark";
+        };
+      }
+    ])

@@ -13,9 +13,17 @@ utils.mkAppModule {
     package = lib.mkPackageOption pkgs "jq" {};
   };
 } (cfg:
-    utils.mkHomeManagerUser {
-      programs.jq = {
-        enable = true;
-        package = cfg.package;
-      };
-    })
+    lib.mkMerge [
+      (utils.mkHomeManagerUser {
+        programs.jq = {
+          enable = true;
+          package = cfg.package;
+        };
+      })
+      {
+        ai.tools.jq = {
+          purpose = "read or reshape JSON";
+          example = "jq -r '.items[].name' out.json";
+        };
+      }
+    ])
