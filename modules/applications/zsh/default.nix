@@ -107,9 +107,12 @@ utils.mkAppModule {
         # `initContent` only reaches the prompt.
         envExtra = ''
           if [[ ! -o interactive ]]; then
-            # Agents write bash: an unmatched glob stays as typed (`grep --include=*.go`), and an
-            # unquoted `$var` splits into words (`R="rg -n"; $R needle`).
-            setopt NO_NOMATCH SH_WORD_SPLIT
+            # Agents write bash: an unmatched glob stays as typed, so `grep --include=*.go` runs.
+            setopt NO_NOMATCH
+
+            # And an unquoted `$var` splits into words (`R="rg -n"; $R needle`). Only in Claude Code's
+            # shells, because zsh scripts and other programs' `zsh -c` rely on it not splitting.
+            [[ -n $CLAUDECODE ]] && setopt SH_WORD_SPLIT
 
             # Inside a Nix dev shell `sed` is GNU, which takes the empty suffix of BSD's
             # in-place flag as its script. Dropping it there makes both spellings work.
