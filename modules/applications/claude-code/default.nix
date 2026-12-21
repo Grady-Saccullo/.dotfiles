@@ -16,6 +16,7 @@
   #   ai.permissions → `permissions.allow/ask/deny` in the same managed file,
   #                  unioned with the host's managedSettings.permissions
   #   ai.plugins   → personal plugins under ~/.claude/skills/<name>/
+  #   ai.tools     → ~/.claude/rules/tools.md, with this harness's own lines
   #   ai.context   → ~/.claude/CLAUDE.md (only when non-empty)
   #   ai.lspServers → `.lsp.json` in the personal plugin HM synthesises
   #                  (programs.claude-code.lspServers)
@@ -134,6 +135,31 @@ in
       (lib.filterAttrs (_: e: e.source != null || e.text != null)
         (utils.enabled entries));
 
+    # ── Tools rule, derived from the bus ────────────────────────────────
+    # Harness entries stay off the shared bus so another consumer of `ai.*` never names Claude Code's tools.
+    lspLanguages = lib.attrNames (utils.enabled ai.lspServers);
+    harnessTools =
+      lib.optionalAttrs (lspLanguages != []) {
+        LSP = {
+          purpose = "definitions, references and symbols in ${lib.concatStringsSep ", " lspLanguages} code; it loads on request, so call ToolSearch with `select:LSP` first";
+          replaces = "reading whole files";
+        };
+      }
+      // {
+        run_in_background = {
+          purpose = "wait on a long command: set it on the Bash call and wait for the notification, or watch its log with Monitor (ToolSearch `select:Monitor` loads it)";
+          replaces = "a foreground `sleep`, which is refused";
+        };
+      };
+    toolLine = name: t:
+      "- `${t.command or name}`: ${t.purpose}."
+      + lib.optionalString ((t.replaces or null) != null) " Use it instead of ${t.replaces}."
+      + lib.optionalString ((t.example or null) != null) " Example: `${t.example}`.";
+    toolLines =
+      lib.mapAttrsToList toolLine (utils.enabled ai.tools)
+      ++ lib.mapAttrsToList toolLine harnessTools;
+    toolsRule = lib.concatLines (["# Tools on this machine" ""] ++ toolLines);
+
     # ── Hook wiring, derived from the bus ───────────────────────────────
     enabledHooks = utils.enabled ai.hooks;
 
@@ -219,7 +245,8 @@ in
         skills = contentOf ai.skills;
         agents = contentOf ai.agents;
         commands = contentOf ai.commands;
-        rules = contentOf ai.rules;
+        # A host's own `ai.rules.tools` replaces the generated one.
+        rules = lib.optionalAttrs (toolLines != []) {tools = toolsRule;} // contentOf ai.rules;
         hooks = lib.mapAttrs (_: h: h.script) enabledHooks;
         plugins = lib.mapAttrs (_: p: p.source) (utils.enabled ai.plugins);
         context = ai.context;

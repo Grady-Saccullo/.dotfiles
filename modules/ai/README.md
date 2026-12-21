@@ -38,6 +38,7 @@ host modules                           -+            |
 | `ai.context` | `lines` | user-level `CLAUDE.md` (unmanaged when empty) |
 | `ai.mcpServers.<name>` | `{ enable, command, args, env, url, headers, description, ...freeform }` | HM `programs.mcp.servers.<name>` |
 | `ai.lspServers.<name>` | `{ enable, command, args, extensionToLanguage, description, ...freeform }` | HM `programs.claude-code.lspServers.<name>` -> plugin `.lsp.json` |
+| `ai.tools.<name>` | `{ enable, command, purpose, replaces, example }` | one line in `rules/tools.md`; set by the module that installs the tool, so a removed tool drops out |
 
 Secret resolution is not AI-specific and lives on its own bus:
 `secrets.hook` (or its presets), documented in

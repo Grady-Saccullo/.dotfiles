@@ -355,5 +355,48 @@ in {
         `programs.claude-code.lspServers`.
       '';
     };
+
+    tools = mkOption {
+      type = types.attrsOf (types.submodule ({name, ...}: {
+        options = {
+          enable =
+            mkEnableOption "the ${name} tool entry"
+            // {default = true;};
+
+          command = mkOption {
+            type = types.str;
+            default = name;
+            example = "git diff -W";
+            description = "What agents type, as the rule shows it.";
+          };
+
+          purpose = mkOption {
+            type = types.str;
+            example = "find files by name";
+            description = "What the tool is for, one line with no closing period.";
+          };
+
+          replaces = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "`find`";
+            description = "What agents reach for instead today.";
+          };
+
+          example = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "fd -e go handler";
+            description = "A short example command.";
+          };
+        };
+      }));
+      default = {};
+      description = ''
+        Tools installed for agents, one line each. The module that installs
+        a tool sets its entry inside its own enable condition, so a removed
+        tool drops out. Consuming tools render the enabled entries as a rule.
+      '';
+    };
   };
 }

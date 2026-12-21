@@ -20,6 +20,7 @@ ai.hooks ───────────────────────�
 ai.permissions ─────────────────────────┤
 ai.plugins ─────────────────────────────┼─▶ applications.claude-code ─▶ programs.claude-code.*
 ai.context ─────────────────────────────┤            │                  + managed-settings.json
+ai.tools ───────────────────────────────┤            │
 ai.lspServers ──────────────────────────┘            │
                                                      │
 ai.mcpServers ─▶ modules/ai/mcp.nix ─▶ programs.mcp.servers ─(enableMcpIntegration)─┘
@@ -38,6 +39,7 @@ ai.mcpServers ─▶ modules/ai/mcp.nix ─▶ programs.mcp.servers ─(enableMc
 | `ai.plugins.<name>`                | personal plugin at `~/.claude/skills/<name>/`             |
 | `ai.context`                       | `~/.claude/CLAUDE.md` — only when non-empty               |
 | `ai.lspServers.<name>`             | `.lsp.json` in the synthesized personal plugin (`~/.claude/skills/claude-code-home-manager/`) |
+| `ai.tools.<name>`                  | one line each in `~/.claude/rules/tools.md`, followed by this module's own `LSP` (when an LSP server is enabled) and `run_in_background` lines; a host's own `ai.rules.tools` replaces it |
 | `programs.mcp.servers` (via `modules/ai/mcp.nix`) | personal plugin `~/.claude/skills/claude-code-home-manager/.mcp.json` |
 
 Every bus entry has an `enable` flag (default `true`). Disabling one anywhere
