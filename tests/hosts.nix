@@ -180,6 +180,31 @@ in {
     aerospaceSigned = summary (host [aerospace on]);
   };
 
+  brave = let
+    summary = config: {
+      activation = config.system.activationScripts.extraActivation.text;
+      homeFiles =
+        lib.attrNames (lib.filterAttrs (_: f: lib.hasInfix "BraveSoftware" f.target)
+          config.home-manager.users.test.home.file);
+    };
+    on.applications.brave.enable = true;
+  in {
+    off = summary none;
+    on = summary (host [on]);
+    bus = summary (host [
+      on
+      {
+        browser.extensions.chromium = {
+          kept.id = "keptkeptkeptkeptkeptkeptkeptkept";
+          dropped = {
+            id = "droppeddroppeddroppeddroppeddrop";
+            enable = false;
+          };
+        };
+      }
+    ]);
+  };
+
   homeManager = {
     inherit (none.home-manager) backupFileExtension useGlobalPkgs useUserPackages;
     xdg = none.home-manager.users.test.xdg.enable;

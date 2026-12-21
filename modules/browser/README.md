@@ -11,12 +11,12 @@ requires no change to contributors.
 app modules (1password, bitwarden, raycast, …) ─┐
 hosts/<host>/*.nix            ─┴─ SET ──▶ browser.extensions.*
                                                                 │ READ
-                                                                └──▶ applications.brave ──▶ HM programs.brave.extensions
+                                                                └──▶ applications.brave ──▶ /Library/…/External Extensions
                                                                 └──▶ applications.<chromium browser> later
 ```
 
-* Only browser modules read `browser.extensions.*` and write the
-  corresponding home-manager `programs.<browser>.extensions`.
+* Only browser modules read `browser.extensions.*` and install what they
+  find (Brave: `modules/applications/brave/README.md`).
 * Everyone else writes `browser.extensions.*`. The bus never depends on a
   browser module, so the graph is acyclic.
 
@@ -60,12 +60,11 @@ Name the entry after the owning app so the option tree reads naturally.
 ## Consuming from a browser module
 
 ```nix
-extensions =
+ids =
   [
-    {id = "…";} # browser-specific extras
+    "…" # browser-specific extras
   ]
-  ++ lib.mapAttrsToList (_: e: {inherit (e) id;})
-  (utils.enabled config.browser.extensions.chromium);
+  ++ lib.mapAttrsToList (_: e: e.id) (utils.enabled config.browser.extensions.chromium);
 ```
 
 ## Open questions
