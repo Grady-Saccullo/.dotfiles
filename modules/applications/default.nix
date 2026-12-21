@@ -36,6 +36,8 @@
     ./jj
     ./jq
     ./neovim
+    ./nix
+    ./nodejs
     ./podman
     ./python3
     ./raycast

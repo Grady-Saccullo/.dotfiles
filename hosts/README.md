@@ -56,8 +56,9 @@ For more than one machine, move each machine's module to `hosts/<name>/default.n
 
 ## Good to know
 
-- Some apps are on by default: bat, btop, direnv, eza, fzf, git, jj, jq, ripgrep, starship, tmux,
-  yazi, zoxide and zsh. Turn one off with `applications.<name>.enable = false;`.
+- Some apps are on by default: bat, btop, direnv, eza, fzf, git, jj, jq, nix, nodejs, python3,
+  ripgrep, starship, tmux, yazi, zoxide and zsh. Turn one off with
+  `applications.<name>.enable = false;`.
 - `identity` defaults to the framework author's name and email, so set it on every machine.
 - GUI apps have `applications.<name>.path` and `applications.<name>.bundleId`, which are set even
   when the app is off. Use them for Dock items and window rules instead of typing paths and ids.
