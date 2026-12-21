@@ -1,5 +1,5 @@
-# Evaluated by tests/secrets.sh (`secrets`), tests/switch.sh (`switch`) and tests/codesign.sh
-# (`codesign`): small hosts reduced to plain values, so the tests compare them and build nothing.
+# Evaluated by tests/{secrets,switch,codesign,home-manager}.sh (`secrets`, `switch`, `codesign`,
+# `homeManager`): small hosts reduced to plain values, so the tests compare them and build nothing.
 {flake}: let
   inherit (flake.inputs.nixpkgs-unstable) lib;
   host = modules:
@@ -178,5 +178,10 @@ in {
     linkedApps = summary (host [on {home-manager.users.test.targets.darwin.copyApps.enable = false;}]);
     aerospace = summary (host [aerospace]);
     aerospaceSigned = summary (host [aerospace on]);
+  };
+
+  homeManager = {
+    inherit (none.home-manager) backupFileExtension useGlobalPkgs useUserPackages;
+    xdg = none.home-manager.users.test.xdg.enable;
   };
 }
