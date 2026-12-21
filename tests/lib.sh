@@ -80,11 +80,9 @@ function new_sandbox() {
 # found in the arguments or in an environment variable not listed in SPY_ALLOW_ENV.
 spy_name=$1
 shift
-{
-	printf '%s' "$spy_name"
-	printf ' %q' "$@"
-	echo
-} >>"$SANDBOX/log"
+# One write per line: stubs in a pipeline log at once, and separate writes interleave mid-line.
+printf -v spy_args ' %q' "$@"
+printf '%s%s\n' "$spy_name" "$spy_args" >>"$SANDBOX/log"
 while IFS= read -r spy_value; do
 	[[ -n $spy_value ]] || continue
 	for spy_arg in "$@"; do
