@@ -120,6 +120,8 @@ check "builds the steps, then asks the hook" before 'nix build --no-link' hook
 check "runs the preBuild step before the build" before login 'nix build .*\.system'
 check "runs the postSwitch steps after the switch and the package diff" \
 	eval 'before "darwin-rebuild switch" "nix store diff-closures" && before "nix store diff-closures" plain'
+check "diffs the previous system generation against the new one" \
+	has "$sandbox/log" "nix store diff-closures /nix/var/nix/profiles/system-41-link /nix/var/nix/profiles/system-42-link"
 check "in name order" before plain push
 check "runs each step once" [ "$(steps_run)" = 3 ]
 check "login gets no system, its settings and only its secret" \

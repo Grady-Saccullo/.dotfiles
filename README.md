@@ -232,7 +232,7 @@ the options, the input format and a complete example.
 | `modules/flake-parts/` | Extra flake outputs, the dev shell, the script wiring, and `utils.nix` (helpers the modules use). |
 | `overlays/` | Changes to the package set, currently `pkgs.channels`. |
 | `templates/` | Project templates (a Zig flake). |
-| `tests/` | Tests for `nix run .#switch`, the secrets hook plumbing, app re-signing, the home-manager settings every host gets and the scheduled cleanups, each run with `/bin/bash -e tests/<name>.sh`: `switch`, `secrets`, `codesign`, `home-manager`, `worktree-cleanup`, `cache-limits`, `direnv-prune`, `docker-prune` and `xcode-cleanup`. |
+| `tests/` | Tests for `nix run .#switch`, the secrets hook plumbing, app re-signing, the home-manager settings every host gets and the scheduled cleanups, each run with `/bin/bash -e tests/<name>.sh`: `switch`, `secrets`, `codesign`, `home-manager`, `worktree-cleanup`, `cache-limits`, `direnv-prune`, `docker-prune` and `xcode-cleanup`. CI (`.github/workflows/ci.yml`) runs them all on every pull request. |
 
 ### App modules
 

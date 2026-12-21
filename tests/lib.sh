@@ -162,6 +162,9 @@ esac'
 	stub darwin-rebuild ':'
 	stub sudo '[[ "${STUB_SUDO_FAIL:-}" != "$1" ]] || exit 1
 exec "$@"'
+	# The package diff reads the machine's system profile, which a CI runner lacks: report generation 42.
+	stub readlink "[[ \$1 != /nix/var/nix/profiles/system ]] || { echo system-42-link; exit 0; }
+exec '$(PATH=/usr/bin:/bin command -v readlink)' \"\$@\""
 }
 
 # switch_plan <json>: what `nix eval ...switch.plan` prints for the next run_switch.
