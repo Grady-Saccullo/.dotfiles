@@ -14,7 +14,7 @@ capture hosts nix eval --json --impure --expr "(import $tests_dir/hosts.nix { fl
 function q() { printf '%s' "$hosts" | jq -e "$1" >/dev/null; }
 check "moves a file in the way of a new link to <path>.backup" q '.backupFileExtension == "backup"'
 check "keeps the user's own settings" q '.xdg == true'
-check "installs packages into ~/.nix-profile, with home-manager's own nixpkgs" \
-	q '.useUserPackages == false and .useGlobalPkgs == false'
+check "installs packages into /etc/profiles/per-user, from the host's nixpkgs" \
+	q '.useUserPackages == true and .useGlobalPkgs == true'
 
 summary
