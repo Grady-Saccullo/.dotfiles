@@ -12,6 +12,7 @@
     ./1password
     ./aerospace
     ./android-studio
+    ./ast-grep
     ./bat
     ./betterdisplay
     ./bettersnaptool
