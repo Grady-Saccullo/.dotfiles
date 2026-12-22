@@ -27,6 +27,16 @@ def main(argv):
     if source.count(old) != 1:
         print(f"no verdict: OLD occurs {source.count(old)} times in {argv[0]}")
         return 2
+    # Go ignores an overlay for any other spelling of the path, such as one with a symlink resolved.
+    listed = subprocess.run(
+        ["go", "list", "-e", "-f", "{{.Dir}}", package],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    if not listed.stdout.strip():
+        print(f"no verdict: go finds no package in {path.parent}")
+        return 2
+    target = os.path.join(listed.stdout.strip(), path.name)
     # A new directory each run: go caches a build by the overlay's path and size.
     with tempfile.TemporaryDirectory(prefix="gomutant-") as tmp:
         mutant, overlay = (
@@ -34,7 +44,7 @@ def main(argv):
             pathlib.Path(tmp, "overlay.json"),
         )
         mutant.write_text(source.replace(old, new))
-        overlay.write_text(json.dumps({"Replace": {str(path): str(mutant)}}))
+        overlay.write_text(json.dumps({"Replace": {target: str(mutant)}}))
         run = subprocess.run(
             ["go", "test", "-count=1", f"-overlay={overlay}", *(argv[3:] or [package])],
             stdout=subprocess.PIPE,
