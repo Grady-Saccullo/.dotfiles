@@ -6,7 +6,12 @@
   ...
 }: let
   testEnabled = config.applications.neovim.test.enable;
-  gomutant = pkgs.writers.writePython3Bin "gomutant" {flakeIgnore = ["E501"];} (builtins.readFile ./gomutant.py);
+  gomutant = pkgs.buildGoModule {
+    pname = "gomutant";
+    version = "1";
+    src = ./gomutant;
+    vendorHash = null;
+  };
 in
   utils.mkNeovimModule {
     inherit config pkgs;
@@ -45,8 +50,8 @@ in
               replaces = "a chain of `rg` and `sed`";
             };
             gomutant = {
-              command = "gomutant <file> '<old>' '<new>' [go test arguments]";
-              purpose = "prove a Go test covers a line: it runs the tests with that one change and says caught or survived, without writing to the tree";
+              command = "gomutant -m <file> '<old>' '<new>' [-m …]… [-- <go test arguments>]";
+              purpose = "prove Go tests cover a line: it says caught or survived for each `-m` change, without writing to the tree. Give every change you want to try in one call, because they run at the same time";
               replaces = "editing the code and restoring it, or an overlay file by hand";
             };
           };
