@@ -6,24 +6,57 @@
   ...
 }: let
   testEnabled = config.applications.neovim.test.enable;
+  gomutant = pkgs.buildGoModule {
+    pname = "gomutant";
+    version = "1";
+    src = ./gomutant;
+    vendorHash = null;
+  };
 in
   utils.mkNeovimModule {
     inherit config pkgs;
     imports = [./templ.nix];
     path = "go";
-    extraConfig = _: {
-      ai.lspServers.go = {
-        command = "${pkgs.gopls}/bin/gopls";
-        args = ["serve"];
-        extensionToLanguage = {
-          ".go" = "go";
-          ".mod" = "go.mod";
-          ".sum" = "go.sum";
-          ".work" = "go.work";
-        };
-        description = "go language server for AI tools";
-      };
-    };
+    extraConfig = _:
+      lib.mkMerge [
+        (utils.mkHomeManagerUser {
+          home.packages = [pkgs.gopls gomutant];
+        })
+        {
+          ai.lspServers.go = {
+            command = "${pkgs.gopls}/bin/gopls";
+            args = ["serve"];
+            extensionToLanguage = {
+              ".go" = "go";
+              ".mod" = "go.mod";
+              ".sum" = "go.sum";
+              ".work" = "go.work";
+            };
+            description = "go language server for AI tools";
+          };
+
+          # By name, not store path: a repo shell's gopls matches its Go, and Claude Code starts a
+          # server once when a repo's .mcp.json has the same command.
+          ai.mcpServers.gopls = {
+            command = "gopls";
+            args = ["mcp"];
+            alwaysLoad = true;
+            description = "Go code intelligence by symbol name";
+          };
+
+          ai.tools = {
+            gopls = {
+              purpose = "Go code by symbol name, as MCP tools loaded from the start: `go_search` finds a symbol, `go_symbol_references` lists its uses with each line, `go_package_api` shows what a package exports, `go_diagnostics` gives the build errors after an edit, and deeper checks for the files you name. They know only the checkout the session started in; in another worktree use `LSP`";
+              replaces = "a chain of `rg` and `sed`";
+            };
+            gomutant = {
+              command = "gomutant -m <file> '<old>' '<new>' [-m …]… [-- <go test arguments>]";
+              purpose = "prove Go tests cover a line: it says caught or survived for each `-m` change, without writing to the tree. Give every change you want to try in one call, because they run at the same time";
+              replaces = "editing the code and restoring it, or an overlay file by hand";
+            };
+          };
+        }
+      ];
   } ({
     vimPlugins,
     lazy,

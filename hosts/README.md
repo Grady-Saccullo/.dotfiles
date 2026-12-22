@@ -56,7 +56,7 @@ For more than one machine, move each machine's module to `hosts/<name>/default.n
 
 ## Good to know
 
-- Some apps are on by default: bat, btop, direnv, eza, fzf, git, jj, jq, nix, nodejs, python3,
+- Some apps are on by default: ast-grep, bat, btop, direnv, eza, fzf, git, jj, jq, nix, nodejs, python3,
   ripgrep, starship, tmux, yazi, zoxide and zsh. Turn one off with
   `applications.<name>.enable = false;`.
 - `identity` defaults to the framework author's name and email, so set it on every machine.

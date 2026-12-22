@@ -141,8 +141,8 @@ in
     harnessTools =
       lib.optionalAttrs (lspLanguages != []) {
         LSP = {
-          purpose = "definitions, references and symbols in ${lib.concatStringsSep ", " lspLanguages} code; it loads on request, so call ToolSearch with `select:LSP` first";
-          replaces = "reading whole files";
+          purpose = "definitions, references, implementations and callers of the symbol at a file, line and column, in ${lib.concatStringsSep ", " lspLanguages} code; it loads on request, so call ToolSearch with `select:LSP` first";
+          replaces = "a chain of `rg` and `sed`, or reading whole files";
         };
       }
       // {
