@@ -137,6 +137,8 @@ func TestVerdicts(t *testing.T) {
 		{"an import the change leaves unused", dir, nil, block("tool/main.go", `fmt.Println("hello")`, ""), 0, []string{"1  caught      tool/main.go:5  by TestSaysHello"}},
 		{"a program the test starts with go run", dir, nil, block("tool/main.go", "hello", "bye"), 0, []string{"1  caught      tool/main.go:5  by TestSaysHello"}},
 		{"a source file the test reads", dir, nil, block("disk/d.go", "strict", "loose"), 0, []string{"1  caught      disk/d.go:3  by TestSourceSaysStrict"}},
+		{"a file the test reads from a hidden folder", dir, []string{"./hidden"}, block("hidden/.rules/r.txt", "strict", "loose"), 0, []string{"1  caught      hidden/.rules/r.txt:1  by TestRuleIsStrict"}},
+		{"a file in one hidden folder, from another", filepath.Join(dir, "hidden/.from"), []string{".."}, block("../.rules/r.txt", "strict", "loose"), 0, []string{"1  caught      ../.rules/r.txt:1  by TestRuleIsStrict"}},
 		{"a Go file that is embedded, not imported", dir, []string{"./source"}, block("source/part/p.go", "return 1", "return 2"), 0, []string{"1  caught      source/part/p.go:3  by TestPart"}},
 		{"an embedded file", dir, nil, block("embedded/sql/q.sql", "select 1", "select 2"), 0, []string{"1  caught      embedded/sql/q.sql:1  by TestQuery"}},
 		{"code only a child process reaches", dir, nil, block("child/c.go", "pong", "ping"), 0, []string{"1  caught      child/c.go:3  by TestChildReplies"}},

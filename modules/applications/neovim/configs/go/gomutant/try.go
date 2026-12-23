@@ -559,11 +559,10 @@ func (b *bench) inCopy(ctx context.Context, i int, packages []string) (outcome, 
 	dir, dirErr := filepath.Rel(root, base)
 	file, fileErr := filepath.Rel(root, e.real)
 	copied := filepath.Join(b.tmp, fmt.Sprintf("tree-%d", i))
-	if err := errors.Join(dirErr, fileErr, copyTree(root, copied)); err != nil {
+	if err := errors.Join(dirErr, fileErr, copyTree(root, copied, file)); err != nil {
 		return outcome{}, err
 	}
-	changed := filepath.Join(copied, file)
-	if err := errors.Join(os.Remove(changed), os.WriteFile(changed, []byte(e.changed), 0o600)); err != nil {
+	if err := replace(copied, file, e.changed); err != nil {
 		return outcome{}, err
 	}
 	o := b.settled(ctx, func() outcome {
@@ -585,8 +584,25 @@ func treeOf(folder string) string {
 	return folder
 }
 
-// copyTree links files instead of copying them, and leaves alone the folders go never builds.
-func copyTree(from, to string) error {
+// replace writes a file of the copy anew. A root follows no link out of it, to the real tree.
+func replace(copied, file, content string) error {
+	root, err := os.OpenRoot(copied)
+	if err != nil {
+		return fmt.Errorf("open the copy: %w", err)
+	}
+	defer root.Close()
+	if err := root.Remove(file); err != nil {
+		return fmt.Errorf("replace %s in the copy: %w", file, err)
+	}
+	if err := root.WriteFile(file, []byte(content), 0o600); err != nil {
+		return fmt.Errorf("replace %s in the copy: %w", file, err)
+	}
+	return nil
+}
+
+// copyTree links files instead of copying them. A folder go never builds becomes a link to the
+// real one, unless it holds the file that is to change.
+func copyTree(from, to, changes string) error {
 	return filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -597,7 +613,8 @@ func copyTree(from, to string) error {
 		}
 		target := filepath.Join(to, rel)
 		switch {
-		case d.IsDir() && rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules"):
+		case d.IsDir() && rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules") &&
+			!strings.HasPrefix(changes, rel+string(filepath.Separator)):
 			if err := os.Symlink(path, target); err != nil {
 				return err
 			}
