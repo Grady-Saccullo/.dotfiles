@@ -16,30 +16,29 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 )
 
-const usage = `usage: gomutant [-j N] -m FILE OLD NEW [-m FILE OLD NEW]... [-- go test arguments]
+const usage = `usage: gomutant [go test arguments] <<'EOF'
+path/to/file.go
+<<<<<<< SEARCH
+text that is in the file once
+=======
+what to put in its place
+>>>>>>> REPLACE
+EOF
 
-Do the tests fail when OLD in FILE becomes NEW? OLD must occur exactly once, and
-NEW may be empty. Each -m is a change of its own, and all are tried at once. The
-working tree is never written: a change reaches the compiler through an overlay.
-The arguments default to the packages the files are in. Use -j 1 when the tests
-share a port or a file.
+Do the tests fail when the code changes like this? Each block is a change of its
+own. Give any number: all are tried at once, each by the tests that reach it. The
+working tree is never written. Without packages, the tests are those of the
+packages the files are in. Use -p 1 when the tests share a port or a file.
 
-caught      a test failed, so the tests cover the change
-survived    every test passed, so none covers it
-no verdict  the change did not apply or build, or the tests fail without it
+caught      a test fails, so the tests cover the change
+survived    no test reaches the change, or those that do all pass
+no verdict  the change does not apply or build, or its tests fail without it
 
 exit 0: all caught. 1: any survived. 2: any without a verdict.
 `
-
-type mutant struct{ file, old, new string }
-
-type options struct {
-	limit    int
-	mutants  []mutant
-	testArgs []string
-}
 
 type verdict string
 
@@ -56,169 +55,134 @@ type result struct {
 }
 
 func main() {
+	if standsIn(os.Args) {
+		os.Exit(standIn(os.Args))
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, ".", os.Args[1:], os.Stdout, os.Stderr)
+	kept, err := os.UserCacheDir()
+	if err == nil {
+		kept = filepath.Join(kept, "gomutant")
+	}
+	code := command{dir: ".", kept: kept, patience: leastPatience}.run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
 
-func run(ctx context.Context, dir string, args []string, out, errOut io.Writer) int {
+type command struct {
+	dir      string
+	kept     string        // the folder for what later calls can use, or none
+	patience time.Duration // how long a test that takes no time may run before it counts as stuck
+}
+
+func (c command) run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) int {
 	if len(args) == 1 && slices.Contains([]string{"-h", "-help", "--help"}, args[0]) {
 		_, _ = io.WriteString(out, usage)
 		return 0
 	}
-	o, err := parse(args)
+	a := splitArgs(args)
+	changes, err := readChanges(in)
+	if err == nil && a.has("overlay") {
+		err = errors.New("-overlay is what gomutant makes the changes with, so it takes none")
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "gomutant: %v\n\n%s", err, usage)
 		return 2
 	}
-	results, err := tryAll(ctx, dir, o)
-	if err != nil {
+	r := reporter{out: out, counts: map[verdict]int{}}
+	if err := c.tryAll(ctx, a, changes, r.report); err != nil {
 		_, _ = fmt.Fprintf(errOut, "gomutant: %v\n", err)
 		return 2
 	}
-	return report(out, results)
+	return r.close()
 }
 
-func parse(args []string) (options, error) {
-	o := options{limit: max(2, runtime.NumCPU()/2)}
-	for len(args) > 0 {
-		switch {
-		case args[0] == "--":
-			o.testArgs, args = args[1:], nil
-		case args[0] == "-m" && len(args) > 3:
-			o.mutants = append(o.mutants, mutant{file: args[1], old: args[2], new: args[3]})
-			args = args[4:]
-		case args[0] == "-m":
-			return o, errors.New("-m takes FILE, OLD and NEW")
-		case args[0] == "-j" && len(args) > 1:
-			n, err := strconv.Atoi(args[1])
-			if err != nil || n < 1 {
-				return o, fmt.Errorf("-j takes a number above 0, not %q", args[1])
-			}
-			o.limit, args = n, args[2:]
-		default:
-			return o, fmt.Errorf("unexpected %q: go test arguments go after --", args[0])
+// reporter prints each verdict as it comes, so that a slow change holds none back.
+type reporter struct {
+	out    io.Writer
+	mu     sync.Mutex
+	counts map[verdict]int
+}
+
+func (r *reporter) report(i int, got result) {
+	line := fmt.Sprintf("%d  %-10s  %s", i+1, got.verdict, got.where)
+	if got.detail != "" {
+		line += "  " + strings.ReplaceAll(strings.TrimSpace(got.detail), "\n", "\n      ")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.counts[got.verdict]++
+	_, _ = fmt.Fprintln(r.out, line)
+}
+
+func (r *reporter) close() int {
+	var parts []string
+	for _, v := range []verdict{caught, survived, noVerdict} {
+		if n := r.counts[v]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, v))
 		}
 	}
-	if len(o.mutants) == 0 {
-		return o, errors.New("no -m given")
+	_, _ = fmt.Fprintln(r.out, strings.Join(parts, ", "))
+	switch {
+	case r.counts[noVerdict] > 0:
+		return 2
+	case r.counts[survived] > 0:
+		return 1
 	}
-	return o, nil
+	return 0
 }
 
-func tryAll(ctx context.Context, dir string, o options) ([]result, error) {
+func (c command) tryAll(ctx context.Context, a testArgs, changes []change, report func(int, result)) error {
 	tmp, err := os.MkdirTemp("", "gomutant-")
 	if err != nil {
-		return nil, fmt.Errorf("temporary directory: %w", err)
+		return fmt.Errorf("temporary directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	files, err := locate(ctx, dir, o)
+	b, err := newBench(ctx, c, tmp, a, changes)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	testArgs := o.testArgs
-	if len(testArgs) == 0 {
-		testArgs = packages(files)
-	}
-
-	running, cancel := context.WithCancel(ctx)
-	defer cancel()
-	results := make([]result, len(o.mutants))
-	slots := make(chan struct{}, o.limit)
-	var unchanged outcome
-	var wg sync.WaitGroup
-	slots <- struct{}{}
-	wg.Go(func() {
-		defer func() { <-slots }()
-		if unchanged = goTest(running, dir, testArgs); !unchanged.passed || !unchanged.ran {
-			cancel()
+	if len(b.patterns) > 0 {
+		if err := b.unchanged(ctx); err != nil && ctx.Err() == nil {
+			return err
 		}
-	})
-	for i, m := range o.mutants {
+		if ctx.Err() == nil {
+			b.keep()
+			defer b.keep() // with what trying the changes tells of the tests
+		}
+	}
+	limit := max(2, runtime.NumCPU()/2)
+	if n, err := strconv.Atoi(a.value("p")); err == nil && n > 0 {
+		limit = n
+	}
+	slots := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	for i := range b.edits {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			results[i] = try(running, dir, filepath.Join(tmp, strconv.Itoa(i)), m, files[i], testArgs)
+			report(i, b.try(ctx, i))
 		})
 	}
 	wg.Wait()
+	return nil
+}
 
-	why := ""
-	switch {
-	case ctx.Err() != nil:
-		why = "stopped"
-	case !unchanged.passed:
-		why = "the tests fail without the change: " + unchanged.reason()
-	case !unchanged.ran:
-		why = "no test ran"
-	}
-	if why != "" {
-		for i := range results {
-			results[i].verdict, results[i].detail = noVerdict, why
+// writeOverlay needs a folder of its own: go caches a build by the overlay's path and size.
+func writeOverlay(folder string, files map[string]string) (string, error) {
+	replace := map[string]string{}
+	err := os.Mkdir(folder, 0o700)
+	for target, content := range files {
+		path := filepath.Join(folder, filepath.Base(target))
+		if len(files) > 1 {
+			path = filepath.Join(folder, strconv.Itoa(len(replace))+"-"+filepath.Base(target))
 		}
+		replace[target] = path
+		err = errors.Join(err, os.WriteFile(path, []byte(content), 0o600))
 	}
-	return results, nil
-}
-
-func try(ctx context.Context, dir, tmp string, m mutant, f file, testArgs []string) result {
-	r := result{verdict: noVerdict, where: m.file}
-	if f.problem != "" {
-		r.detail = f.problem
-		return r
-	}
-	source, err := os.ReadFile(f.path)
-	if err != nil {
-		r.detail = err.Error()
-		return r
-	}
-	before, after, found := strings.Cut(string(source), m.old)
-	if n := strings.Count(string(source), m.old); m.old == "" || !found || n != 1 {
-		r.detail = fmt.Sprintf("OLD occurs %d times", n)
-		return r
-	}
-	r.where = fmt.Sprintf("%s:%d", m.file, strings.Count(before, "\n")+1)
-	overlay, err := writeOverlay(tmp, f.path, before+m.new+after)
-	if err != nil {
-		r.detail = err.Error()
-		return r
-	}
-	switch got := goTest(ctx, dir, append([]string{"-count=1", "-overlay=" + overlay}, testArgs...)); {
-	case got.passed:
-		r.verdict = survived
-	case got.buildFailed:
-		r.detail = "the change does not build: " + got.reason()
-	default:
-		r.verdict, r.detail = caught, "by "+got.reason()
-	}
-	return r
-}
-
-// writeOverlay uses a directory of its own: go caches a build by the overlay's path and size.
-func writeOverlay(tmp, target, content string) (string, error) {
-	changed, overlay := filepath.Join(tmp, filepath.Base(target)), filepath.Join(tmp, "overlay.json")
-	doc, err := json.Marshal(map[string]map[string]string{"Replace": {target: changed}})
-	if err != nil {
+	doc, jsonErr := json.Marshal(map[string]map[string]string{"Replace": replace})
+	overlay := filepath.Join(folder, "overlay.json")
+	if err = errors.Join(err, jsonErr, os.WriteFile(overlay, doc, 0o600)); err != nil {
 		return "", fmt.Errorf("overlay: %w", err)
 	}
-	err = errors.Join(os.Mkdir(tmp, 0o700), os.WriteFile(changed, []byte(content), 0o600), os.WriteFile(overlay, doc, 0o600))
-	return overlay, err
-}
-
-func report(out io.Writer, results []result) int {
-	code := 0
-	for i, r := range results {
-		line := fmt.Sprintf("%d  %-10s  %s", i+1, r.verdict, r.where)
-		if r.detail != "" {
-			line += "  " + strings.ReplaceAll(strings.TrimSpace(r.detail), "\n", "\n      ")
-		}
-		_, _ = fmt.Fprintln(out, line)
-		switch r.verdict {
-		case noVerdict:
-			code = 2
-		case survived:
-			code = max(code, 1)
-		}
-	}
-	return code
+	return overlay, nil
 }

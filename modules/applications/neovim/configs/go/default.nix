@@ -50,8 +50,8 @@ in
               replaces = "a chain of `rg` and `sed`";
             };
             gomutant = {
-              command = "gomutant -m <file> '<old>' '<new>' [-m …]… [-- <go test arguments>]";
-              purpose = "prove Go tests cover a line: it says caught or survived for each `-m` change, without writing to the tree. Give every change you want to try in one call, because they run at the same time";
+              command = "gomutant [go test arguments] <<'EOF'";
+              purpose = "prove Go tests cover a line, without writing to the tree. On stdin give the file's path on a line, then a `<<<<<<< SEARCH` / `=======` / `>>>>>>> REPLACE` block for each change to try; blocks need no shell quoting, and a file named once serves the blocks after it. For each change it says caught and by which tests, or survived and which tests reach it. It runs only the tests that reach a change, so give the packages whose tests might, and send every change in one call";
               replaces = "editing the code and restoring it, or an overlay file by hand";
             };
           };
