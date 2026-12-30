@@ -2,19 +2,23 @@
   utils,
   config,
   lib,
-  pkgs,
   ...
 }:
 utils.mkAppModule {
   path = "soundsource";
   inherit config;
-  extraOptions = {
-    package = lib.mkPackageOption pkgs "soundsource" {};
-  };
-} (cfg:
+  imports = [
+    (lib.mkRemovedOptionModule ["applications" "soundsource" "package"] "nixpkgs fetches soundsource from the rate-limited Internet Archive; the module installs the soundsource Homebrew cask instead.")
+  ];
+} (_:
     utils.mkPlatformConfig {
-      darwin = utils.mkHomeManagerUser {
-        home.packages = [cfg.package];
+      darwin = {
+        homebrew.casks = [
+          {
+            name = "soundsource";
+            greedy = true;
+          }
+        ];
       };
       nixos = "soundsource is only supported on darwin";
       linux = "soundsource is only supported on darwin";
