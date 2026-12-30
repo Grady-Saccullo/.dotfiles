@@ -67,6 +67,19 @@ in
           ];
         });
 
+    # home-manager's `enableMcpIntegration` also passes on Claude Code's `alwaysLoad`, which Codex warns about.
+    mcpServer = hmLib: name: server:
+      hmLib.hm.mcp.transformMcpServer {
+        inherit server;
+        exclude = ["alwaysLoad" "headers" "type"];
+        extraTransforms = [
+          (s: s // {http_headers = s.headers or {};})
+          (hmLib.hm.mcp.wrapEnvFilesCommand {inherit pkgs name;})
+          # The settings type takes a string, not the wrapper's derivation.
+          (s: s // lib.optionalAttrs ((s.command or null) != null) {command = "${s.command}";})
+        ];
+      };
+
     # Codex skips a user's own hooks until each is approved in `/hooks`; these count as managed policy.
     requirements = lib.mkIf (hooks != {}) {
       environment.etc."codex/requirements.toml".source = tomlFormat.generate "codex-requirements.toml" {
@@ -89,10 +102,20 @@ in
         };
       }
       (utils.mkPlatformConfig {
-        base = utils.mkHomeManagerUser {
+        base = utils.mkHomeManagerUser ({
+          config,
+          lib,
+          ...
+        }: {
           programs.codex = {
             enable = true;
-            inherit (cfg) package settings;
+            inherit (cfg) package;
+            settings = lib.mkMerge [
+              cfg.settings
+              (lib.mkIf config.programs.mcp.enable {
+                mcp_servers = lib.mapAttrs (mcpServer lib) config.programs.mcp.servers;
+              })
+            ];
             # home-manager names a plugin after its `pname`, and Codex looks it up by its manifest's name.
             plugins =
               lib.mapAttrsToList (name: plugin:
@@ -101,12 +124,11 @@ in
                 else plugin)
               cfg.plugins;
             mutableSettings = true;
-            enableMcpIntegration = true;
             skills = aiLib.contentOf ai.skills;
             rules = lib.optionalAttrs (rules != "") {ai = rules;};
           };
           home.file = aiLib.instructionsAt ".codex/AGENTS.md";
-        };
+        });
         darwin = requirements;
         nixos = requirements;
         # No root here to write /etc/codex, so these wait for approval in `/hooks`.
