@@ -1,8 +1,8 @@
 #!/bin/bash -e
 # shellcheck source-path=SCRIPTDIR
 
-# Tests what modules/applications/{codex,antigravity-cli} make of the `ai.*` options, and that
-# modules/ai/hook-adapter.py runs a Claude Code hook for both. Run it as `/bin/bash -e tests/ai.sh`.
+# Tests what modules/applications/{codex,antigravity-cli} make of the `ai.*` options, hooks included.
+# Run it as `/bin/bash -e tests/ai.sh`.
 . "$(dirname "$0")/lib.sh"
 
 work=$(mktemp -d)
@@ -40,62 +40,41 @@ check "a disabled hook is left out" lacks "$files/requirements.toml" "hooks.Stop
 check "an event a tool lacks is left out" lacks "$files/hooks.json" "Notification"
 check "antigravity matches its own tool names" has "$files/hooks.json" "edit_file|"
 
-echo "hook-adapter.py"
-cat >"$work/hook" <<'HOOK'
-input=$(cat)
-path=$(jq -r '.tool_input.file_path // empty' <<<"$input")
-jq -r '"\(.tool_name) \(.tool_input.file_path // .tool_input.command)"' <<<"$input" >>"$LOG"
-pwd -P >"$LOG.cwd"
-case "$path" in
-*ask*) echo '{"hookSpecificOutput":{"permissionDecision":"ask","permissionDecisionReason":"why"}}' ;;
-*bad*) echo "bad file" >&2; exit 2 ;;
-esac
-HOOK
-export LOG="$work/log"
-# adapt <tool> <json>: runs the hook as that tool would; sets `code`, writes $work/out and $work/err.
-function adapt() {
-	: >"$LOG"
+echo "the framework's hooks, run as each tool's config says"
+toml="builtins.fromTOML (builtins.unsafeDiscardStringContext (builtins.readFile \"$files/requirements.toml\"))"
+nix eval --json --impure --expr "($toml).hooks" >"$work/codex.json"
+jq .dotfiles "$files/hooks.json" >"$work/antigravity.json"
+echo 'a: [' >"$work/bad.yaml"
+# hook <codex|antigravity> <event> <hook name> <input>: sets `code`, writes $work/out and $work/err.
+function hook() {
+	local command
+	command=$(jq -r --arg e "$2" --arg n "$3" \
+		'.[$e][].hooks[].command | select(contains($n))' "$work/$1.json")
 	code=0
-	python3 "$framework_dir/modules/ai/hook-adapter.py" "$1" "$work/hook" <<<"$2" >"$work/out" 2>"$work/err" || code=$?
+	bash -c "$command" <<<"$4" >"$work/out" 2>"$work/err" || code=$?
 }
-# patch <event> <file...>: the input Codex gives a hook for a patch that adds these files.
-function patch() {
-	local event=$1 text="*** Begin Patch"
-	shift
-	for f in "$@"; do text+=$'\n'"*** Add File: $f"$'\n+x'; done
-	jq -cn --arg e "$event" --arg p "$text" --arg cwd "$work" \
-		'{hook_event_name: $e, cwd: $cwd, tool_name: "apply_patch", tool_input: {command: $p}}'
-}
-# answers <jq filter>: true when the filter holds for the adapter's answer.
+# answers <jq filter>: true when the filter holds for the hook's answer.
 function answers() { jq -e "$1" "$work/out" >/dev/null; }
-# call <event> <tool> <args json>: the input Antigravity gives a hook.
-function call() {
-	jq -cn --arg e "$1" --arg n "$2" --argjson a "$3" --arg cwd "$work" \
-		'{hookEventName: $e, cwd: $cwd, toolCall: {name: $n, args: $a}}'
+# patch <event> <file>: the input Codex gives a hook for a patch to this file.
+function patch() {
+	jq -cn --arg e "$1" --arg f "$2" --arg cwd "$work" '{hook_event_name: $e, cwd: $cwd,
+		tool_name: "apply_patch", tool_input: {command: "*** Begin Patch\n*** Update File: \($f)\n+x\n*** End Patch"}}'
+}
+# write <event> <file>: the input Antigravity gives a hook for a write to this file.
+function write() {
+	jq -cn --arg e "$1" --arg f "$2" --arg cwd "$work" \
+		'{hookEventName: $e, cwd: $cwd, toolCall: {name: "write_file", args: {Path: $f}}}'
 }
 
-adapt codex "$(patch PreToolUse a.txt b.txt)"
-check "codex: runs once per patched file" test "$(cat "$LOG")" = "Edit $work/a.txt
-Edit $work/b.txt"
-check "codex: says nothing when the hook allows" test "$code:$(cat "$work/out")" = "0:"
-adapt codex "$(patch PreToolUse a.txt ask.txt)"
-check "codex: ask becomes deny, with the reason" \
-	answers '.hookSpecificOutput | .permissionDecision == "deny" and (.permissionDecisionReason | startswith("why"))'
-adapt codex "$(patch PostToolUse a.txt bad.txt)"
-check "codex: feedback after an edit exits 2" test "$code:$(cat "$work/err")" = "2:bad file"
-adapt codex '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'
-check "codex: other tools pass through" has "$LOG" "Bash ls"
-
-adapt antigravity "$(call PreToolUse write_file '{"Path":"ask.txt"}')"
-check "antigravity: ask stays ask" answers '. == {decision: "ask", reason: "why"}'
-check "antigravity: runs in the workspace" test "$(cat "$LOG.cwd")" = "$(cd "$work" && pwd -P)"
-adapt antigravity "$(call PreToolUse edit_file '{"Path":"bad.txt"}')"
-check "antigravity: exit 2 denies" answers '. == {decision: "deny", reason: "bad file"}'
-adapt antigravity "$(call PreToolUse edit_file '{"Path":"a.txt"}')"
-check "antigravity: no opinion is an empty answer" answers '. == {}'
-adapt antigravity "$(call PostToolUse edit_file '{"Path":"bad.txt"}')"
-check "antigravity: feedback after an edit reaches the model" answers '.overwriteResult | contains("bad file")'
-adapt antigravity "$(call PreToolUse run_command '{"CommandLine":"ls"}')"
-check "antigravity: shell commands read as Bash" has "$LOG" "Bash ls"
+hook codex PreToolUse protect-ci-workflows "$(patch PreToolUse .github/workflows/ci.yml)"
+check "codex blocks an edit to a CI workflow" answers '.hookSpecificOutput.permissionDecision == "deny"'
+hook codex PreToolUse protect-ci-workflows "$(patch PreToolUse a.txt)"
+check "codex lets other edits through" test "$code:$(cat "$work/out")" = "0:"
+hook codex PostToolUse validate-yaml "$(patch PostToolUse bad.yaml)"
+check "codex hears about broken YAML" test "$code:$(head -1 "$work/err")" = "2:YAML syntax error in $work/bad.yaml:"
+hook antigravity PreToolUse protect-ci-workflows "$(write PreToolUse .github/workflows/ci.yml)"
+check "antigravity asks about a CI workflow" answers '.decision == "ask"'
+hook antigravity PostToolUse validate-yaml "$(write PostToolUse bad.yaml)"
+check "antigravity hears about broken YAML" answers '.overwriteResult | contains("YAML syntax error")'
 
 summary

@@ -10,14 +10,10 @@
   aiLib = import ../../ai/lib.nix {inherit lib pkgs utils ai;};
   jsonFormat = pkgs.formats.json {};
 
-  # Both generations of its tool names, since the CLI's own docs disagree on which hooks see.
-  toolNames = {
-    Bash = ["run_command"];
-    Read = ["read_file"];
-    Write = ["write_file" "write_to_file"];
-    Edit = ["edit_file" "replace_file_content" "multi_replace_file_content"];
-    MultiEdit = ["multi_replace_file_content"];
-  };
+  # Claude Code tool name -> the names Antigravity has for it, from the adapter's own list.
+  toolNames =
+    lib.foldlAttrs (acc: native: claude: acc // {${claude} = (acc.${claude} or []) ++ [native];}) {}
+    (lib.importJSON ../../ai/hook-adapter/antigravity-tools.json);
   matcherFor = matcher:
     lib.concatStringsSep "|" (lib.unique
       (lib.concatMap (name: toolNames.${name} or [name]) (lib.splitString "|" matcher)));

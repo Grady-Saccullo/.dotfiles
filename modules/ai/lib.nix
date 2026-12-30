@@ -9,6 +9,14 @@
   complete = entries:
     lib.filterAttrs (_: e: e.source != null || e.text != null) (utils.enabled entries);
 
+  hookAdapter = pkgs.buildGoModule {
+    pname = "hook-adapter";
+    version = "1";
+    src = ./hook-adapter;
+    vendorHash = null;
+    meta.mainProgram = "hook-adapter";
+  };
+
   fileOf = name: e:
     if e.source != null
     then e.source
@@ -35,7 +43,7 @@
     then null
     else lib.concatLines (["# Tools on this machine" ""] ++ lines);
 in {
-  inherit toolsRule;
+  inherit hookAdapter toolsRule;
 
   contentOf = entries: lib.mapAttrs (_: utils.content) (complete entries);
 
@@ -70,5 +78,5 @@ in {
       if builtins.isString h.script && !lib.hasPrefix builtins.storeDir h.script
       then pkgs.writeText "ai-hook-${name}" h.script
       else h.script;
-  in "${pkgs.python3}/bin/python3 ${./hook-adapter.py} ${tool} ${script}";
+  in "${lib.getExe hookAdapter} ${tool} ${script}";
 }

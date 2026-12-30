@@ -147,6 +147,23 @@ This is the template for other apps with official servers (`github-cli` with
 GitHub's remote MCP, and so on): one `mcp.enable` option, one bus entry,
 no tool-specific wiring.
 
+## Hooks
+
+Write a hook once, in Claude Code's format. Codex sends a whole patch where Claude Code sends a file, and
+Antigravity has a format of its own, so both run it through `hook-adapter/`, a small Go program. Its
+tests run when it is built.
+
+In all three tools a hook can rely on:
+
+- **Input:** `hook_event_name`, `cwd`, `session_id`, `tool_name` (`Bash`, `Read`, `Write`, `Edit`) and
+  `tool_input.file_path` (always absolute) or `tool_input.command`. An edit in Codex is always `Edit`,
+  and the hook runs once for each file in it.
+- **Answer:** `permissionDecision` with a reason before a tool runs, exit 2 with a message on stderr
+  before or after one, and `additionalContext` or plain text at `SessionStart`.
+
+To support another tool, add its translation to `hook-adapter/` and call `aiLib.hookCommand` from its
+module.
+
 ## Codex and Antigravity
 
 Both read the same bus as Claude Code, with these differences:
@@ -155,7 +172,7 @@ Both read the same bus as Claude Code, with these differences:
 - `ai.agents`, `ai.commands`, `ai.lspServers` and `ai.plugins` are Claude Code only. Write a command as
   a skill to share it. Plugins go in `applications.<tool>.plugins`.
 - Only `Bash(<words>:*)` permissions carry over. In Codex an allowed command also leaves the sandbox.
-- `hook-adapter.py` runs hooks written for Claude Code. Codex cannot ask, so a hook that asks blocks.
+- Codex cannot ask, so there a [hook](#hooks) that asks blocks.
 - Codex hooks go in `/etc/codex/requirements.toml`, because it skips a user's own until each is approved
   in `/hooks`. Plugin hooks still need that.
 - A setting or MCP server removed from Nix stays in the tool's own settings file until deleted there.

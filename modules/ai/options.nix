@@ -236,7 +236,8 @@ in {
             description = ''
               Lifecycle event that triggers the hook (e.g. `PreToolUse`,
               `PostToolUse`, `SessionStart`). Kept as a plain string since
-              the upstream event list changes often.
+              the upstream event list changes often. A tool that lacks the
+              event does not run the hook.
             '';
           };
 
