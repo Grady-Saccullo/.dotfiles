@@ -9,8 +9,6 @@
   complete = entries:
     lib.filterAttrs (_: e: e.source != null || e.text != null) (utils.enabled entries);
 
-  hookAdapter = pkgs.callPackage ./hook-adapter/package.nix {};
-
   fileOf = name: e:
     if e.source != null
     then e.source
@@ -37,7 +35,7 @@
     then null
     else lib.concatLines (["# Tools on this machine" ""] ++ lines);
 in {
-  inherit hookAdapter toolsRule;
+  inherit toolsRule;
 
   contentOf = entries: lib.mapAttrs (_: utils.content) (complete entries);
 
@@ -72,5 +70,5 @@ in {
       if builtins.isString h.script && !lib.hasPrefix builtins.storeDir h.script
       then pkgs.writeText "ai-hook-${name}" h.script
       else h.script;
-  in "${lib.getExe hookAdapter} ${tool} ${script}";
+  in "${lib.getExe pkgs.local.hook-adapter} ${tool} ${script}";
 }

@@ -71,7 +71,7 @@ in
     requirements = lib.mkIf (hooks != {}) {
       environment.etc."codex/requirements.toml".source = tomlFormat.generate "codex-requirements.toml" {
         features.hooks = true;
-        hooks = hooks // {managed_dir = "${aiLib.hookAdapter}";};
+        hooks = hooks // {managed_dir = "${pkgs.local.hook-adapter}";};
       };
     };
   in
