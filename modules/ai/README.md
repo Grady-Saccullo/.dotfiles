@@ -3,7 +3,7 @@
 One bus, many consumers. Everything an AI coding tool can be fed (skills,
 agents, commands, rules, hooks, plugins, user-level context, MCP and LSP servers)
 is declared once under `ai.*` and consumed by each tool module
-(`modules/applications/claude-code` today; codex/opencode later) which maps
+(`claude-code`, `codex` and `antigravity-cli` in `modules/applications`) which maps
 it onto home-manager's per-tool options.
 
 ## The dependency rule
@@ -35,7 +35,7 @@ host modules                           -+            |
 | `ai.hooks.<name>` | `{ enable, event, matcher, script, timeout, description }` | `hooks/<name>` + hook wiring in tool settings |
 | `ai.permissions` | `{ allow, ask, deny }` (lists of rule strings) | `permissions.allow/ask/deny` in tool settings; lists merge across modules |
 | `ai.plugins.<name>` | `{ enable, source, description }` | personal plugin dir |
-| `ai.context` | `lines` | user-level `CLAUDE.md` (unmanaged when empty) |
+| `ai.context` | `lines` | user-level `CLAUDE.md` or `AGENTS.md` (unmanaged when empty) |
 | `ai.mcpServers.<name>` | `{ enable, command, args, env, url, headers, description, ...freeform }` | HM `programs.mcp.servers.<name>` |
 | `ai.lspServers.<name>` | `{ enable, command, args, extensionToLanguage, description, ...freeform }` | HM `programs.claude-code.lspServers.<name>` -> plugin `.lsp.json` |
 | `ai.tools.<name>` | `{ enable, command, purpose, replaces, example }` | one line in `rules/tools.md`; set by the module that installs the tool, so a removed tool drops out |
@@ -77,6 +77,11 @@ Rules may carry `paths:` frontmatter so they load only for matching files;
 explicitly, with the scripts in `hooks/` using `@jq@`-style placeholders that
 `pkgs.replaceVars` swaps for store paths. Hosts opt out with
 `ai.hooks.<name>.enable = false`.
+
+Write content in Claude Code's format. `convert.py` rewrites rules, agents and commands for the other
+tools, and `hook-adapter.py` runs a hook for them. What each tool leaves out is in its README:
+[codex](../applications/codex/README.md),
+[antigravity-cli](../applications/antigravity-cli/README.md).
 
 Shared content present today:
 

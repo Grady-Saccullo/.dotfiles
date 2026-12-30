@@ -53,6 +53,8 @@
         ./default.nix
         ({pkgs, ...}: {
           applications.claude-code.package = pkgs.llm-agents.claude-code;
+          applications.codex.package = pkgs.llm-agents.codex;
+          applications.antigravity-cli.package = pkgs.llm-agents.antigravity-cli;
           applications.github-cli.package = pkgs.channels.v26_05.gh;
         })
       ];

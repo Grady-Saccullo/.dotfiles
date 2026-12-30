@@ -328,7 +328,7 @@ in {
       type = types.lines;
       default = "";
       description = ''
-        User-level context (e.g. `~/.claude/CLAUDE.md`). Definitions from
+        User-level context (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md`). Definitions from
         multiple modules are concatenated; use `lib.mkOrder` to control
         ordering. Empty means the file is left unmanaged.
       '';

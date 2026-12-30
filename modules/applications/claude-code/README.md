@@ -6,8 +6,8 @@ module writes to home-manager's `programs.claude-code.*`.
 
 ## Architecture in one paragraph
 
-App modules (`jj`, …) and host configs all *contribute* skills, agents,
-commands, rules, hooks, plugins and context to `ai.*`. This module *reads* the bus and fans it out to
+App modules (`jj`, …) and host configs all _contribute_ skills, agents,
+commands, rules, hooks, plugins and context to `ai.*`. This module _reads_ the bus and fans it out to
 home-manager, which materializes files under `~/.claude/`. MCP servers take a
 parallel path: `modules/ai/mcp.nix` populates the shared `programs.mcp.servers`
 registry and this module opts in with `enableMcpIntegration`. The graph is
@@ -28,19 +28,19 @@ ai.mcpServers ─▶ modules/ai/mcp.nix ─▶ programs.mcp.servers ─(enableMc
 
 ## Options this module reads (the bus)
 
-| Bus option                         | Provisions to                                             |
-| ---------------------------------- | --------------------------------------------------------- |
-| `ai.skills.<name>`                 | `~/.claude/skills/<name>/`                                |
-| `ai.agents.<name>`                 | `~/.claude/agents/<name>.md`                              |
-| `ai.commands.<name>`               | `~/.claude/commands/<name>.md`                            |
-| `ai.rules.<name>`                  | `~/.claude/rules/<name>.md`                               |
-| `ai.hooks.<name>`                  | `~/.claude/hooks/<name>` **and** a `hooks.<event>` entry in managed-settings.json |
-| `ai.permissions.{allow,ask,deny}` | `permissions.allow/ask/deny` in managed-settings.json, unioned with `managedSettings.permissions.*` |
-| `ai.plugins.<name>`                | personal plugin at `~/.claude/skills/<name>/`             |
-| `ai.context`                       | `~/.claude/CLAUDE.md` — only when non-empty               |
-| `ai.lspServers.<name>`             | `.lsp.json` in the synthesized personal plugin (`~/.claude/skills/claude-code-home-manager/`) |
-| `ai.tools.<name>`                  | one line each in `~/.claude/rules/tools.md`, followed by this module's own `LSP` (when an LSP server is enabled) and `run_in_background` lines; a host's own `ai.rules.tools` replaces it |
-| `programs.mcp.servers` (via `modules/ai/mcp.nix`) | personal plugin `~/.claude/skills/claude-code-home-manager/.mcp.json` |
+| Bus option                                        | Provisions to                                                                                                                                                                             |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai.skills.<name>`                                | `~/.claude/skills/<name>/`                                                                                                                                                                |
+| `ai.agents.<name>`                                | `~/.claude/agents/<name>.md`                                                                                                                                                              |
+| `ai.commands.<name>`                              | `~/.claude/commands/<name>.md`                                                                                                                                                            |
+| `ai.rules.<name>`                                 | `~/.claude/rules/<name>.md`                                                                                                                                                               |
+| `ai.hooks.<name>`                                 | `~/.claude/hooks/<name>` **and** a `hooks.<event>` entry in managed-settings.json                                                                                                         |
+| `ai.permissions.{allow,ask,deny}`                 | `permissions.allow/ask/deny` in managed-settings.json, unioned with `managedSettings.permissions.*`                                                                                       |
+| `ai.plugins.<name>`                               | personal plugin at `~/.claude/skills/<name>/`                                                                                                                                             |
+| `ai.context`                                      | `~/.claude/CLAUDE.md` — only when non-empty                                                                                                                                               |
+| `ai.lspServers.<name>`                            | `.lsp.json` in the synthesized personal plugin (`~/.claude/skills/claude-code-home-manager/`)                                                                                             |
+| `ai.tools.<name>`                                 | one line each in `~/.claude/rules/tools.md`, followed by this module's own `LSP` (when an LSP server is enabled) and `run_in_background` lines; a host's own `ai.rules.tools` replaces it |
+| `programs.mcp.servers` (via `modules/ai/mcp.nix`) | personal plugin `~/.claude/skills/claude-code-home-manager/.mcp.json`                                                                                                                     |
 
 Every bus entry has an `enable` flag (default `true`). Disabling one anywhere
 (`ai.skills.jj-gh-pr.enable = false;` in a host config) removes it from every
@@ -48,12 +48,12 @@ consumer.
 
 ## Options this module owns
 
-| Option                                        | Default                                                       | Purpose |
-| --------------------------------------------- | ------------------------------------------------------------- | ------- |
-| `applications.claude-code.enable`             | `false`                                                       | turn the module on |
-| `applications.claude-code.package`            | `pkgs.claude-code`                                            | package to install |
-| `applications.claude-code.managedSettings`    | `{ skipAutoPermissionPrompt = true; permissions.defaultMode = "auto"; }` | enforced policy → managed-settings.json |
-| `applications.claude-code.seedSettings`       | `{ model = "opus[1m]"; }`                                     | one-time defaults → `~/.claude/settings.json` |
+| Option                                     | Default                                                                  | Purpose                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------ | --------------------------------------------- |
+| `applications.claude-code.enable`          | `false`                                                                  | turn the module on                            |
+| `applications.claude-code.package`         | `pkgs.claude-code`                                                       | package to install                            |
+| `applications.claude-code.managedSettings` | `{ skipAutoPermissionPrompt = true; permissions.defaultMode = "auto"; }` | enforced policy → managed-settings.json       |
+| `applications.claude-code.seedSettings`    | `{ model = "opus[1m]"; }`                                                | one-time defaults → `~/.claude/settings.json` |
 
 The defaults are set with **leaf-level** `mkDefault`, so a host can add keys
 (`managedSettings.permissions.allow = [ … ];`) or override a single leaf
@@ -76,7 +76,7 @@ claude-code#15786). So:
   (every `hooks.<event>` array is unioned, other keys overwritten). All of
   `managedSettings` plus the hook wiring below lands here.
 - **`~/.claude/settings.json`** — a real writable file owned by Claude Code.
-  It is *seeded* from `seedSettings` only when absent, a stale store symlink,
+  It is _seeded_ from `seedSettings` only when absent, a stale store symlink,
   or not a JSON object. Runtime state is otherwise never touched. `model`
   lives here on purpose: in the managed file it would pin the startup model
   every launch; as a seed the `/model` choice persists.
@@ -139,7 +139,7 @@ language, absolute store-path `command`); see `modules/ai/README.md`.
 
 ## Plugins and context
 
-- `ai.plugins.<name>` installs a *local or fetched* plugin directory. Plugins
+- `ai.plugins.<name>` installs a _local or fetched_ plugin directory. Plugins
   from the official marketplace are **not** installed by listing them in
   `enabledPlugins` — that key only toggles already-installed plugins, so
   marketplace installation stays runtime state (`claude plugin install …`).

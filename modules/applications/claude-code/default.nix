@@ -97,6 +97,7 @@
   # inner function below (which rebinds `config` to the HM config) can still
   # reach it.
   ai = config.ai;
+  aiLib = import ../../ai/lib.nix {inherit lib pkgs utils ai;};
 in
   utils.mkAppModule {
     path = "claude-code";
@@ -124,17 +125,6 @@ in
       };
     };
   } (cfg: let
-    # ── Content, derived from the bus ───────────────────────────────────
-    # Entries with neither `source` nor `text` are dropped HERE rather than
-    # in `utils.enabled`: modules/ai/default.nix relies on `enabled` to
-    # still see them so its "exactly one of source/text" assertion fires.
-    # If the resulting `null` reached home-manager, its option type check
-    # would abort evaluation before that assertion is ever reported.
-    contentOf = entries:
-      lib.mapAttrs (_: utils.content)
-      (lib.filterAttrs (_: e: e.source != null || e.text != null)
-        (utils.enabled entries));
-
     # ── Tools rule, derived from the bus ────────────────────────────────
     # Harness entries stay off the shared bus so another consumer of `ai.*` never names Claude Code's tools.
     lspLanguages = lib.attrNames (utils.enabled ai.lspServers);
@@ -151,14 +141,7 @@ in
           replaces = "a foreground `sleep`, which is refused";
         };
       };
-    toolLine = name: t:
-      "- `${t.command or name}`: ${t.purpose}."
-      + lib.optionalString ((t.replaces or null) != null) " Use it instead of ${t.replaces}."
-      + lib.optionalString ((t.example or null) != null) " Example: `${t.example}`.";
-    toolLines =
-      lib.mapAttrsToList toolLine (utils.enabled ai.tools)
-      ++ lib.mapAttrsToList toolLine harnessTools;
-    toolsRule = lib.concatLines (["# Tools on this machine" ""] ++ toolLines);
+    toolsRule = aiLib.toolsRule harnessTools;
 
     # ── Hook wiring, derived from the bus ───────────────────────────────
     enabledHooks = utils.enabled ai.hooks;
@@ -182,11 +165,12 @@ in
       };
 
     # event -> [entry], preserving name order within each event.
-    hookSettings = lib.foldl' (acc: name: let
-      ev = enabledHooks.${name}.event;
-    in
-      acc // {${ev} = (acc.${ev} or []) ++ [(mkHookEntry name)];}) {}
-    hookNames;
+    hookSettings =
+      lib.foldl' (acc: name: let
+        ev = enabledHooks.${name}.event;
+      in
+        acc // {${ev} = (acc.${ev} or []) ++ [(mkHookEntry name)];}) {}
+      hookNames;
 
     # Union of raw hooks a host may have put in managedSettings with the
     # bus-derived ones, per event.
@@ -242,11 +226,11 @@ in
         # modules/ai/mcp.nix) into Claude Code as a personal plugin.
         enableMcpIntegration = true;
 
-        skills = contentOf ai.skills;
-        agents = contentOf ai.agents;
-        commands = contentOf ai.commands;
+        skills = aiLib.contentOf ai.skills;
+        agents = aiLib.contentOf ai.agents;
+        commands = aiLib.contentOf ai.commands;
         # A host's own `ai.rules.tools` replaces the generated one.
-        rules = lib.optionalAttrs (toolLines != []) {tools = toolsRule;} // contentOf ai.rules;
+        rules = lib.optionalAttrs (toolsRule != null) {tools = toolsRule;} // aiLib.contentOf ai.rules;
         hooks = lib.mapAttrs (_: h: h.script) enabledHooks;
         plugins = lib.mapAttrs (_: p: p.source) (utils.enabled ai.plugins);
         context = ai.context;

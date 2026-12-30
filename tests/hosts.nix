@@ -1,4 +1,4 @@
-# Evaluated by tests/{secrets,switch,codesign,home-manager}.sh (`secrets`, `switch`, `codesign`,
+# Evaluated by tests/{ai,secrets,switch,codesign,home-manager}.sh (`ai`, `secrets`, `switch`, `codesign`,
 # `homeManager`): small hosts reduced to plain values, so the tests compare them and build nothing.
 {flake}: let
   inherit (flake.inputs.nixpkgs-unstable) lib;
@@ -203,6 +203,54 @@ in {
         };
       }
     ]);
+  };
+
+  # The files Codex and Antigravity get. tests/ai.sh builds `files` and reads the rest as values.
+  ai = let
+    config = host [
+      ({pkgs, ...}: {
+        applications.codex.plugins.named = pkgs.runCommandLocal "other-name" {} "mkdir $out";
+      })
+      {
+        applications.codex.enable = true;
+        applications.antigravity-cli.enable = true;
+        ai = {
+          context = "CONTEXT-MARK";
+          commands.greet.text = "---\ndescription: says hi\n---\nSay hi.";
+          permissions = {
+            allow = ["Bash(foo bar:*)" "Read(/tmp/**)" "Bash(exact)" "Bash(a; b:*)"];
+            deny = ["Bash(rm -rf:*)"];
+          };
+          hooks.off = {
+            enable = false;
+            event = "Stop";
+            script = "OFF-MARK";
+          };
+          hooks.elsewhere = {
+            event = "Notification";
+            script = "exit 0";
+          };
+        };
+      }
+    ];
+    hm = config.home-manager.users.test;
+    source = name: hm.home.file.${name}.source;
+  in {
+    codexSettings = hm.programs.codex.settings;
+    codexPlugins = map (p: p.pname) hm.programs.codex.plugins;
+    codexRules = hm.programs.codex.rules.ai;
+    antigravitySettings = {inherit (hm.programs.antigravity-cli) settings permissions;};
+    claudeOff = !(lib.any (lib.hasInfix ".claude") (lib.attrNames hm.home.file));
+    files = config.nixpkgs.pkgs.linkFarm "ai-files" {
+      "requirements.toml" = config.environment.etc."codex/requirements.toml".source;
+      "hooks.json" = source ".gemini/config/hooks.json";
+      "AGENTS.md" = source ".codex/AGENTS.md";
+      "agent.toml" = source ".codex/agents/go-tester.toml";
+      "agent.md" = source ".gemini/config/agents/go-tester.md";
+      "go-style.md" = source ".gemini/config/rules/go-style.md";
+      "code-comments.md" = source ".gemini/config/rules/code-comments.md";
+      "greet" = hm.programs.codex.skills.greet;
+    };
   };
 
   homeManager = {
