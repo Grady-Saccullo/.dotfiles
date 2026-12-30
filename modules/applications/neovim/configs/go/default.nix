@@ -6,12 +6,7 @@
   ...
 }: let
   testEnabled = config.applications.neovim.test.enable;
-  gomutant = pkgs.buildGoModule {
-    pname = "gomutant";
-    version = "1";
-    src = ./gomutant;
-    vendorHash = null;
-  };
+  gomutant = pkgs.callPackage ./gomutant/package.nix {};
 in
   utils.mkNeovimModule {
     inherit config pkgs;
