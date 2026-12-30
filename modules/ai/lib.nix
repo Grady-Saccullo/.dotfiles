@@ -9,13 +9,7 @@
   complete = entries:
     lib.filterAttrs (_: e: e.source != null || e.text != null) (utils.enabled entries);
 
-  hookAdapter = pkgs.buildGoModule {
-    pname = "hook-adapter";
-    version = "1";
-    src = ./hook-adapter;
-    vendorHash = null;
-    meta.mainProgram = "hook-adapter";
-  };
+  hookAdapter = pkgs.callPackage ./hook-adapter/package.nix {};
 
   fileOf = name: e:
     if e.source != null

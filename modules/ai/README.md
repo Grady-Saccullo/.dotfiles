@@ -150,8 +150,9 @@ no tool-specific wiring.
 ## Hooks
 
 Write a hook once, in Claude Code's format. Codex sends a whole patch where Claude Code sends a file, and
-Antigravity has a format of its own, so both run it through `hook-adapter/`, a small Go program. Its
-tests run when it is built.
+Antigravity has a format of its own, so both run it through `hook-adapter/`, a small Go program. A
+host builds it as part of itself. `nix build .#hook-adapter` builds it alone and runs its tests, and
+`nix develop .#hook-adapter` gives a shell with Go to work on it.
 
 In all three tools a hook can rely on:
 

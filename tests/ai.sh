@@ -66,6 +66,8 @@ function write() {
 		'{hookEventName: $e, cwd: $cwd, toolCall: {name: "write_file", args: {Path: $f}}}'
 }
 
+adapter=$(nix build --no-link --print-out-paths "git+file://$framework_dir#hook-adapter")
+check "hosts run the flake's own hook-adapter package" has "$files/requirements.toml" "$adapter/bin/hook-adapter"
 hook codex PreToolUse protect-ci-workflows "$(patch PreToolUse .github/workflows/ci.yml)"
 check "codex blocks an edit to a CI workflow" answers '.hookSpecificOutput.permissionDecision == "deny"'
 hook codex PreToolUse protect-ci-workflows "$(patch PreToolUse a.txt)"
