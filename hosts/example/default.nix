@@ -76,6 +76,8 @@ in {
       enable = true;
       managedSettings.permissions.allow = ["Bash(nix flake check:*)"];
     };
+    codex.enable = true;
+    antigravity-cli.enable = true;
     devenv.enable = true;
     docker = {
       enable = true;
@@ -185,7 +187,7 @@ in {
   };
 
   ai = {
-    # Becomes ~/.claude/CLAUDE.md on this machine.
+    # Becomes ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md and ~/.gemini/AGENTS.md on this machine.
     context = ''
       # Machine notes
       - Code lives in ~/code/<org>/<repo>.
@@ -210,9 +212,9 @@ in {
       event = "Stop";
       script = ''
         #!/usr/bin/env bash
-        osascript -e 'display notification "Waiting for you" with title "Claude Code"'
+        osascript -e 'display notification "Waiting for you" with title "Coding agent"'
       '';
-      description = "macOS notification when Claude Code finishes a turn";
+      description = "macOS notification when an agent finishes a turn";
     };
   };
 

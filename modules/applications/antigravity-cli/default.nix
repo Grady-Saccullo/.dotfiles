@@ -1,0 +1,83 @@
+# Google's Antigravity CLI (`agy`), fed from the `ai.*` bus. See ../../ai/README.md.
+{
+  utils,
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  ai = config.ai;
+  aiLib = import ../../ai/lib.nix {inherit lib pkgs utils ai;};
+  jsonFormat = pkgs.formats.json {};
+
+  # Claude Code tool name -> the names Antigravity has for it, from the adapter's own list.
+  toolNames =
+    lib.foldlAttrs (acc: native: claude: acc // {${claude} = (acc.${claude} or []) ++ [native];}) {}
+    (lib.importJSON ../../ai/hook-adapter/antigravity-tools.json);
+  matcherFor = matcher:
+    lib.concatStringsSep "|" (lib.unique
+      (lib.concatMap (name: toolNames.${name} or [name]) (lib.splitString "|" matcher)));
+in
+  utils.mkAppModule {
+    path = "antigravity-cli";
+    inherit config;
+    extraOptions = {
+      package = lib.mkPackageOption pkgs "antigravity-cli" {};
+
+      settings = lib.mkOption {
+        inherit (jsonFormat) type;
+        default = {};
+        description = ''
+          Merged into ~/.gemini/antigravity-cli/settings.json on every switch, over what is there.
+          The CLI keeps the file writable, so a key removed here stays in it until deleted by hand.
+        '';
+      };
+
+      plugins = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.either lib.types.package lib.types.path);
+        default = {};
+        description = "Plugin directories by name, each with a `plugin.json` or `.antigravity-plugin/plugin.json`.";
+      };
+    };
+  } (cfg: let
+    permissions =
+      lib.filterAttrs (_: rules: rules != []) (lib.genAttrs ["allow" "ask" "deny"] (kind:
+          map (words: "command(${lib.concatStringsSep " " words})") (aiLib.commandPrefixes kind)));
+
+    handler = name: h:
+      {
+        type = "command";
+        command = aiLib.hookCommand "antigravity" name h;
+      }
+      // lib.optionalAttrs (h.timeout != null) {inherit (h) timeout;};
+    hooks =
+      aiLib.hooksByEvent ["PreToolUse" "PostToolUse"] (name: h: {
+        matcher =
+          if h.matcher == null
+          then "*"
+          else matcherFor h.matcher;
+        hooks = [(handler name h)];
+      })
+      // aiLib.hooksByEvent ["SessionStart" "Stop"] handler;
+  in
+    lib.mkMerge [
+      {applications.antigravity-cli.settings.agentMode = lib.mkDefault "auto";}
+      (utils.mkHomeManagerUser {
+        programs.antigravity-cli = {
+          enable = true;
+          inherit (cfg) package settings;
+          mutableSettings = true;
+          enableMcpIntegration = true;
+          permissions = lib.mkIf (permissions != {}) permissions;
+          skills = aiLib.contentOf ai.skills;
+        };
+        home.file =
+          aiLib.instructionsAt ".gemini/AGENTS.md"
+          // lib.mapAttrs' (name: source:
+            lib.nameValuePair ".gemini/config/plugins/${name}" {inherit source;})
+          cfg.plugins
+          // lib.optionalAttrs (hooks != {}) {
+            ".gemini/config/hooks.json".source = jsonFormat.generate "antigravity-hooks.json" {dotfiles = hooks;};
+          };
+      })
+    ])

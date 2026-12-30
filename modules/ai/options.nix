@@ -236,7 +236,8 @@ in {
             description = ''
               Lifecycle event that triggers the hook (e.g. `PreToolUse`,
               `PostToolUse`, `SessionStart`). Kept as a plain string since
-              the upstream event list changes often.
+              the upstream event list changes often. A tool that lacks the
+              event does not run the hook.
             '';
           };
 
@@ -328,7 +329,7 @@ in {
       type = types.lines;
       default = "";
       description = ''
-        User-level context (e.g. `~/.claude/CLAUDE.md`). Definitions from
+        User-level context (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md`). Definitions from
         multiple modules are concatenated; use `lib.mkOrder` to control
         ordering. Empty means the file is left unmanaged.
       '';

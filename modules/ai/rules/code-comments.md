@@ -14,7 +14,7 @@ The counterfactual, the alternative you rejected and what would break belong in 
 message or the PR description, where they are read once by someone deciding, rather than on
 every future visit to the file.
 
-Project documentation (a `CLAUDE.md`, a README) is the exception: recording *why* is its
+Project documentation (an `AGENTS.md` or `CLAUDE.md`, a README) is the exception: recording *why* is its
 job. Comments that assert a design the code does not have are a real source of production
 failures, so prose that cannot drift out of step with code is worth keeping and prose sitting
 next to code is worth moving.

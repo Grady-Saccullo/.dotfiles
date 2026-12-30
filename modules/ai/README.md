@@ -3,7 +3,7 @@
 One bus, many consumers. Everything an AI coding tool can be fed (skills,
 agents, commands, rules, hooks, plugins, user-level context, MCP and LSP servers)
 is declared once under `ai.*` and consumed by each tool module
-(`modules/applications/claude-code` today; codex/opencode later) which maps
+(`claude-code`, `codex` and `antigravity-cli` in `modules/applications`) which maps
 it onto home-manager's per-tool options.
 
 ## The dependency rule
@@ -35,7 +35,7 @@ host modules                           -+            |
 | `ai.hooks.<name>` | `{ enable, event, matcher, script, timeout, description }` | `hooks/<name>` + hook wiring in tool settings |
 | `ai.permissions` | `{ allow, ask, deny }` (lists of rule strings) | `permissions.allow/ask/deny` in tool settings; lists merge across modules |
 | `ai.plugins.<name>` | `{ enable, source, description }` | personal plugin dir |
-| `ai.context` | `lines` | user-level `CLAUDE.md` (unmanaged when empty) |
+| `ai.context` | `lines` | user-level `CLAUDE.md` or `AGENTS.md` (unmanaged when empty) |
 | `ai.mcpServers.<name>` | `{ enable, command, args, env, url, headers, description, ...freeform }` | HM `programs.mcp.servers.<name>` |
 | `ai.lspServers.<name>` | `{ enable, command, args, extensionToLanguage, description, ...freeform }` | HM `programs.claude-code.lspServers.<name>` -> plugin `.lsp.json` |
 | `ai.tools.<name>` | `{ enable, command, purpose, replaces, example }` | one line in `rules/tools.md`; set by the module that installs the tool, so a removed tool drops out |
@@ -146,6 +146,37 @@ ai.mcpServers.slack.enable = false;      # still overridable per host
 This is the template for other apps with official servers (`github-cli` with
 GitHub's remote MCP, and so on): one `mcp.enable` option, one bus entry,
 no tool-specific wiring.
+
+## Hooks
+
+Write a hook once, in Claude Code's format. Codex sends a whole patch where Claude Code sends a file, and
+Antigravity has a format of its own, so both run it through `hook-adapter/`, a small Go program. A
+host builds it as part of itself. `nix build .#hook-adapter` builds it alone and runs its tests, and
+`nix develop .#hook-adapter` gives a shell with Go to work on it.
+
+In all three tools a hook can rely on:
+
+- **Input:** `hook_event_name`, `cwd`, `session_id`, `tool_name` (`Bash`, `Read`, `Write`, `Edit`) and
+  `tool_input.file_path` (always absolute) or `tool_input.command`. An edit in Codex is always `Edit`,
+  and the hook runs once for each file in it.
+- **Answer:** `permissionDecision` with a reason before a tool runs, exit 2 with a message on stderr
+  before or after one, and `additionalContext` or plain text at `SessionStart`.
+
+To support another tool, add its translation to `hook-adapter/` and call `aiLib.hookCommand` from its
+module.
+
+## Codex and Antigravity
+
+Both read the same bus as Claude Code, with these differences:
+
+- `ai.context`, `ai.tools` and `ai.rules` become one `AGENTS.md`, so a rule with `paths:` always loads.
+- `ai.agents`, `ai.commands`, `ai.lspServers` and `ai.plugins` are Claude Code only. Write a command as
+  a skill to share it. Plugins go in `applications.<tool>.plugins`.
+- Only `Bash(<words>:*)` permissions carry over. In Codex an allowed command also leaves the sandbox.
+- Codex cannot ask, so there a [hook](#hooks) that asks blocks.
+- Codex hooks go in `/etc/codex/requirements.toml`, because it skips a user's own until each is approved
+  in `/hooks`. Plugin hooks still need that.
+- A setting or MCP server removed from Nix stays in the tool's own settings file until deleted there.
 
 ## Host overrides
 

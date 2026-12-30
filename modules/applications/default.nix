@@ -12,6 +12,7 @@
     ./1password
     ./aerospace
     ./android-studio
+    ./antigravity-cli
     ./ast-grep
     ./bat
     ./betterdisplay
@@ -22,6 +23,7 @@
     ./cache-limits
     ./charles-proxy
     ./claude-code
+    ./codex
     ./cursor-editor
     ./devenv
     ./direnv

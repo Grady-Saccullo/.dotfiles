@@ -27,7 +27,7 @@ still builds.
   shell, and preferences for the Dock, Finder, trackpad and keyboard.
 - **Shared settings between apps** (`modules/{ai,browser,codesign,identity,secrets,shell}/`).
   Values that several apps need are set once and picked up by the app that uses them: your name and
-  email (git, jj), shell aliases (zsh), browser extensions (Brave), AI tool setup (Claude Code), how
+  email (git, jj), shell aliases (zsh), browser extensions (Brave), AI tool setup (Claude Code, Codex, Antigravity), how
   secrets are fetched at runtime and re-signing Nix-built apps so macOS keeps their privacy grants. See
   [Shared settings](#shared-settings).
 - **`lib.mkDarwinHost`**, the function your own flake calls to build a Mac from all of the above.
@@ -167,7 +167,7 @@ the one module that turns it into real config files. Hosts can turn off a single
 
 | Options | Filled in by | Read by | Holds |
 | --- | --- | --- | --- |
-| `ai.*` | app modules, files in `modules/ai/`, hosts | claude-code (MCP servers via `modules/ai/mcp.nix`) | skills, agents, commands, rules, hooks, plugins, `CLAUDE.md` context, MCP and LSP servers |
+| `ai.*` | app modules, files in `modules/ai/`, hosts | claude-code, codex, antigravity-cli (MCP servers via `modules/ai/mcp.nix`) | skills, agents, commands, rules, hooks, plugins, `CLAUDE.md` / `AGENTS.md` context, MCP and LSP servers |
 | `browser.*` | 1password, bitwarden, raycast | brave | browser extensions to install |
 | `codesign.*` | hosts | `modules/codesign` (after home-manager copies the apps), aerospace | whether to re-sign ad-hoc signed apps with a local certificate, so macOS privacy grants survive rebuilds |
 | `identity.*` | hosts | git, jj | your name and email (the defaults are the author's, so set these) |
@@ -229,10 +229,10 @@ the options, the input format and a complete example.
 | `modules/darwin/sensible.nix` | macOS defaults and the Homebrew setup. |
 | `modules/home-manager/darwin.nix` | home-manager setup for macOS. |
 | `modules/shared/nix.nix` | Nix settings every machine gets. |
-| `modules/flake-parts/` | Extra flake outputs, the dev shell, the script wiring, and `utils.nix` (helpers the modules use). |
-| `overlays/` | Changes to the package set, currently `pkgs.channels`. |
+| `modules/flake-parts/` | Extra flake outputs, the packages this repo owns, the dev shell, the script wiring, and `utils.nix` (helpers the modules use). |
+| `overlays/` | Changes to the package set: `pkgs.channels`, and `pkgs.local` for the packages this repo owns. Any `package.nix` under `modules/` becomes `pkgs.local.<pname>` and `nix build .#<pname>`, with nothing to register. |
 | `templates/` | Project templates (a Zig flake). |
-| `tests/` | Tests for `nix run .#switch`, the secrets hook plumbing, app re-signing, the home-manager settings every host gets and the scheduled cleanups, each run with `/bin/bash -e tests/<name>.sh`: `switch`, `secrets`, `codesign`, `home-manager`, `worktree-cleanup`, `cache-limits`, `direnv-prune`, `docker-prune` and `xcode-cleanup`. CI (`.github/workflows/ci.yml`) runs them all on every pull request. |
+| `tests/` | Tests for `nix run .#switch`, the secrets hook plumbing, app re-signing, the AI tool setup, the home-manager settings every host gets and the scheduled cleanups, each run with `/bin/bash -e tests/<name>.sh`: `switch`, `secrets`, `codesign`, `ai`, `home-manager`, `worktree-cleanup`, `cache-limits`, `direnv-prune`, `docker-prune` and `xcode-cleanup`. CI (`.github/workflows/ci.yml`) runs them all on every pull request. |
 
 ### App modules
 

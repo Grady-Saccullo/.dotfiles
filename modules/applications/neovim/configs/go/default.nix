@@ -6,12 +6,6 @@
   ...
 }: let
   testEnabled = config.applications.neovim.test.enable;
-  gomutant = pkgs.buildGoModule {
-    pname = "gomutant";
-    version = "1";
-    src = ./gomutant;
-    vendorHash = null;
-  };
 in
   utils.mkNeovimModule {
     inherit config pkgs;
@@ -20,7 +14,7 @@ in
     extraConfig = _:
       lib.mkMerge [
         (utils.mkHomeManagerUser {
-          home.packages = [pkgs.gopls gomutant];
+          home.packages = [pkgs.gopls pkgs.local.gomutant];
         })
         {
           ai.lspServers.go = {

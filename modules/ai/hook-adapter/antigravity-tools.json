@@ -1,0 +1,9 @@
+{
+	"edit_file": "Edit",
+	"multi_replace_file_content": "Edit",
+	"read_file": "Read",
+	"replace_file_content": "Edit",
+	"run_command": "Bash",
+	"write_file": "Write",
+	"write_to_file": "Write"
+}
