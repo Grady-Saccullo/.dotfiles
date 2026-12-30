@@ -220,6 +220,21 @@ in {
             allow = ["Bash(foo bar:*)" "Read(/tmp/**)" "Bash(exact)" "Bash(a; b:*)"];
             deny = ["Bash(rm -rf:*)"];
           };
+          mcpServers = {
+            local = {
+              command = "/bin/x";
+              args = ["serve"];
+              alwaysLoad = true;
+            };
+            remote = {
+              url = "https://example.com/mcp";
+              headers.X-Test = "1";
+            };
+            fileEnv = {
+              command = "/bin/y";
+              env.TOKEN.file = "/run/token";
+            };
+          };
           hooks.off = {
             enable = false;
             event = "Stop";
@@ -236,6 +251,7 @@ in {
     source = name: hm.home.file.${name}.source;
   in {
     codexSettings = hm.programs.codex.settings;
+    mcpRegistry = hm.programs.mcp.servers;
     codexPlugins = map (p: p.pname) hm.programs.codex.plugins;
     codexRules = hm.programs.codex.rules.ai;
     antigravitySettings = {inherit (hm.programs.antigravity-cli) settings permissions;};

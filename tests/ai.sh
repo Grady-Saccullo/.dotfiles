@@ -23,6 +23,13 @@ check "codex reviews requests to leave the sandbox" \
 	q '.codexSettings | .approvals_reviewer == "auto_review" and .sandbox_mode == "workspace-write"'
 check "codex falls back to CLAUDE.md" q '.codexSettings.project_doc_fallback_filenames == ["CLAUDE.md"]'
 check "a codex plugin keeps the name it was given" q '.codexPlugins == ["named"]'
+check "codex gets a local MCP server without Claude Code's alwaysLoad" \
+	q '.codexSettings.mcp_servers.local == {command: "/bin/x", args: ["serve"]}'
+check "codex gets a remote MCP server's headers under its own name" \
+	q '.codexSettings.mcp_servers.remote == {url: "https://example.com/mcp", http_headers: {"X-Test": "1"}}'
+check "codex starts a server with a file-backed env through a wrapper" \
+	q '.codexSettings.mcp_servers.fileEnv | keys == ["command"] and (.command | endswith("mcp-fileEnv-wrapper"))'
+check "Claude Code still gets alwaysLoad" q '.mcpRegistry.local.alwaysLoad'
 check "antigravity runs in auto mode" q '.antigravitySettings.settings.agentMode == "auto"'
 check "codex allows and forbids command prefixes" \
 	q '.codexRules | contains("[\"foo\",\"bar\"], decision = \"allow\"") and contains("[\"rm\",\"-rf\"], decision = \"forbidden\"")'
