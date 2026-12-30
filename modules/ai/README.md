@@ -78,11 +78,6 @@ explicitly, with the scripts in `hooks/` using `@jq@`-style placeholders that
 `pkgs.replaceVars` swaps for store paths. Hosts opt out with
 `ai.hooks.<name>.enable = false`.
 
-Write content in Claude Code's format. `convert.py` rewrites rules, agents and commands for the other
-tools, and `hook-adapter.py` runs a hook for them. What each tool leaves out is in its README:
-[codex](../applications/codex/README.md),
-[antigravity-cli](../applications/antigravity-cli/README.md).
-
 Shared content present today:
 
 | Kind | Name | Purpose |
@@ -151,6 +146,19 @@ ai.mcpServers.slack.enable = false;      # still overridable per host
 This is the template for other apps with official servers (`github-cli` with
 GitHub's remote MCP, and so on): one `mcp.enable` option, one bus entry,
 no tool-specific wiring.
+
+## Codex and Antigravity
+
+Both read the same bus as Claude Code, with these differences:
+
+- `ai.context`, `ai.tools` and `ai.rules` become one `AGENTS.md`, so a rule with `paths:` always loads.
+- `ai.agents`, `ai.commands`, `ai.lspServers` and `ai.plugins` are Claude Code only. Write a command as
+  a skill to share it. Plugins go in `applications.<tool>.plugins`.
+- Only `Bash(<words>:*)` permissions carry over. In Codex an allowed command also leaves the sandbox.
+- `hook-adapter.py` runs hooks written for Claude Code. Codex cannot ask, so a hook that asks blocks.
+- Codex hooks go in `/etc/codex/requirements.toml`, because it skips a user's own until each is approved
+  in `/hooks`. Plugin hooks still need that.
+- A setting or MCP server removed from Nix stays in the tool's own settings file until deleted there.
 
 ## Host overrides
 

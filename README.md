@@ -130,8 +130,6 @@ By default every app comes from nixpkgs-unstable. Each module that installs a Ni
   applications.github-cli.package = pkgs.channels.v26_05.gh;
   # From a third-party package set added through `overlays`.
   applications.claude-code.package = pkgs.llm-agents.claude-code;
-  applications.codex.package = pkgs.llm-agents.codex;
-  applications.antigravity-cli.package = pkgs.llm-agents.antigravity-cli;
 }
 ```
 

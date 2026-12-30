@@ -33,12 +33,8 @@ check "rules that are not a command prefix are left out" \
 
 check "AGENTS.md has the context" has "$files/AGENTS.md" CONTEXT-MARK
 check "AGENTS.md has the tools" has "$files/AGENTS.md" "# Tools on this machine"
-check "AGENTS.md says which files a rule is for" has "$files/AGENTS.md" 'only to files matching `**/*.go`'
-check "a rule with paths becomes a glob rule" has "$files/go-style.md" "globs: '**/*.go, **/go.mod'"
-check "a rule without paths is always on" has "$files/code-comments.md" "trigger: always_on"
-check "a codex agent has its instructions" has "$files/agent.toml" 'developer_instructions = "'
-check "an antigravity agent has no Claude Code tool names" lacks "$files/agent.md" "tools:"
-check "a command becomes a skill" has "$files/greet/SKILL.md" "name: greet"
+check "AGENTS.md has the rules" has "$files/AGENTS.md" "# Code comments"
+check "both tools get the same instructions" cmp -s "$files/AGENTS.md" "$files/gemini-AGENTS.md"
 check "codex hooks are managed" has "$files/requirements.toml" "[[hooks.PreToolUse]]"
 check "a disabled hook is left out" lacks "$files/requirements.toml" "hooks.Stop"
 check "an event a tool lacks is left out" lacks "$files/hooks.json" "Notification"

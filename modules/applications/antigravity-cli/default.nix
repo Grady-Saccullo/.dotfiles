@@ -1,4 +1,4 @@
-# Google's Antigravity CLI (`agy`), fed from the `ai.*` bus. See ./README.md for what maps where.
+# Google's Antigravity CLI (`agy`), fed from the `ai.*` bus. See ../../ai/README.md.
 {
   utils,
   config,
@@ -44,8 +44,6 @@ in
       };
     };
   } (cfg: let
-    tools = aiLib.toolsRule {};
-
     permissions =
       lib.filterAttrs (_: rules: rules != []) (lib.genAttrs ["allow" "ask" "deny"] (kind:
           map (words: "command(${lib.concatStringsSep " " words})") (aiLib.commandPrefixes kind)));
@@ -65,10 +63,6 @@ in
         hooks = [(handler name h)];
       })
       // aiLib.hooksByEvent ["SessionStart" "Stop"] handler;
-
-    under = dir: suffix:
-      lib.mapAttrs' (name: source:
-        lib.nameValuePair ".gemini/config/${dir}/${name}${suffix}" {inherit source;});
   in
     lib.mkMerge [
       {applications.antigravity-cli.settings.agentMode = lib.mkDefault "auto";}
@@ -79,23 +73,13 @@ in
           mutableSettings = true;
           enableMcpIntegration = true;
           permissions = lib.mkIf (permissions != {}) permissions;
-          context = lib.optionalAttrs (ai.context != "") {AGENTS = ai.context;};
-          skills =
-            aiLib.convert "command-skill" (aiLib.complete ai.commands)
-            // aiLib.contentOf ai.skills;
+          skills = aiLib.contentOf ai.skills;
         };
         home.file =
-          under "rules" ".md" (aiLib.convert "antigravity-rule" (
-            lib.optionalAttrs (tools != null) {
-              tools = {
-                source = null;
-                text = tools;
-              };
-            }
-            // aiLib.complete ai.rules
-          ))
-          // under "agents" ".md" (aiLib.convert "antigravity-agent" (aiLib.complete ai.agents))
-          // under "plugins" "" cfg.plugins
+          aiLib.instructionsAt ".gemini/AGENTS.md"
+          // lib.mapAttrs' (name: source:
+            lib.nameValuePair ".gemini/config/plugins/${name}" {inherit source;})
+          cfg.plugins
           // lib.optionalAttrs (hooks != {}) {
             ".gemini/config/hooks.json".source = jsonFormat.generate "antigravity-hooks.json" {dotfiles = hooks;};
           };

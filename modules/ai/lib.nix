@@ -5,8 +5,6 @@
   utils,
   ai,
 }: let
-  python3 = "${pkgs.python3.withPackages (ps: [ps.pyyaml])}/bin/python3";
-
   # Entries with neither `source` nor `text` are left for the assertion in ./default.nix to report.
   complete = entries:
     lib.filterAttrs (_: e: e.source != null || e.text != null) (utils.enabled entries);
@@ -15,13 +13,6 @@
     if e.source != null
     then e.source
     else pkgs.writeText "${name}.md" e.text;
-
-  # convert <mode> <entries>: each entry's markdown rewritten by ./convert.py.
-  convert = mode:
-    lib.mapAttrs (name: e:
-      pkgs.runCommandLocal "ai-${mode}-${name}" {} ''
-        ${python3} ${./convert.py} ${mode} ${lib.escapeShellArg name} ${fileOf name e} "$out"
-      '');
 
   toolLine = name: t:
     "- `${t.command or name}`: ${t.purpose}."
@@ -35,10 +26,6 @@
     if m == null
     then null
     else lib.filter (w: w != "") (lib.splitString " " (lib.head m));
-in {
-  inherit complete convert fileOf python3;
-
-  contentOf = entries: lib.mapAttrs (_: utils.content) (complete entries);
 
   # The tools rule, or null when there is nothing to list. `harnessTools` are the consumer's own lines.
   toolsRule = harnessTools: let
@@ -47,6 +34,27 @@ in {
     if lines == []
     then null
     else lib.concatLines (["# Tools on this machine" ""] ++ lines);
+in {
+  inherit toolsRule;
+
+  contentOf = entries: lib.mapAttrs (_: utils.content) (complete entries);
+
+  # Context, tools and rules as one file at `path`, for tools without Claude Code's rule files.
+  instructionsAt = path: let
+    tools = toolsRule {};
+    parts =
+      lib.optional (ai.context != "") (pkgs.writeText "context.md" ai.context)
+      ++ lib.optional (tools != null) (pkgs.writeText "tools.md" tools)
+      ++ lib.mapAttrsToList fileOf (complete ai.rules);
+  in
+    lib.optionalAttrs (parts != []) {
+      ${path}.source = pkgs.runCommandLocal "ai-instructions.md" {} ''
+        for part in ${lib.concatMapStringsSep " " (p: "${p}") parts}; do
+          cat "$part"
+          echo
+        done > "$out"
+      '';
+    };
 
   # `ai.permissions.<kind>` as word lists. Other Claude Code rules (`Read(...)`, `WebFetch`) are dropped.
   commandPrefixes = kind: lib.filter (p: p != null) (map commandPrefix (lib.unique ai.permissions.${kind}));
@@ -62,5 +70,5 @@ in {
       if builtins.isString h.script && !lib.hasPrefix builtins.storeDir h.script
       then pkgs.writeText "ai-hook-${name}" h.script
       else h.script;
-  in "${python3} ${./hook-adapter.py} ${tool} ${script}";
+  in "${pkgs.python3}/bin/python3 ${./hook-adapter.py} ${tool} ${script}";
 }

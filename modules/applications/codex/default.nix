@@ -1,4 +1,4 @@
-# OpenAI's Codex CLI, fed from the `ai.*` bus. See ./README.md for what maps where.
+# OpenAI's Codex CLI, fed from the `ai.*` bus. See ../../ai/README.md.
 {
   utils,
   config,
@@ -32,12 +32,6 @@ in
       };
     };
   } (cfg: let
-    tools = aiLib.toolsRule {};
-    instructions =
-      lib.optional (ai.context != "") (pkgs.writeText "context.md" ai.context)
-      ++ lib.optional (tools != null) (pkgs.writeText "tools.md" tools)
-      ++ lib.attrValues (aiLib.convert "codex-rule" (aiLib.complete ai.rules));
-
     decisions = {
       allow = "allow";
       ask = "prompt";
@@ -100,30 +94,18 @@ in
             enable = true;
             inherit (cfg) package settings;
             # home-manager names a plugin after its `pname`, and Codex looks it up by its manifest's name.
-            plugins = lib.mapAttrsToList (name: plugin:
-              if lib.isDerivation plugin
-              then plugin // {pname = name;}
-              else plugin)
-            cfg.plugins;
+            plugins =
+              lib.mapAttrsToList (name: plugin:
+                if lib.isDerivation plugin
+                then plugin // {pname = name;}
+                else plugin)
+              cfg.plugins;
             mutableSettings = true;
             enableMcpIntegration = true;
-            skills =
-              aiLib.convert "command-skill" (aiLib.complete ai.commands)
-              // aiLib.contentOf ai.skills;
+            skills = aiLib.contentOf ai.skills;
             rules = lib.optionalAttrs (rules != "") {ai = rules;};
           };
-          home.file =
-            lib.mapAttrs' (name: source:
-              lib.nameValuePair ".codex/agents/${name}.toml" {inherit source;})
-            (aiLib.convert "codex-agent" (aiLib.complete ai.agents))
-            // lib.optionalAttrs (instructions != []) {
-              ".codex/AGENTS.md".source = pkgs.runCommandLocal "codex-AGENTS.md" {} ''
-                for part in ${toString instructions}; do
-                  cat "$part"
-                  echo
-                done > "$out"
-              '';
-            };
+          home.file = aiLib.instructionsAt ".codex/AGENTS.md";
         };
         darwin = requirements;
         nixos = requirements;

@@ -216,7 +216,6 @@ in {
         applications.antigravity-cli.enable = true;
         ai = {
           context = "CONTEXT-MARK";
-          commands.greet.text = "---\ndescription: says hi\n---\nSay hi.";
           permissions = {
             allow = ["Bash(foo bar:*)" "Read(/tmp/**)" "Bash(exact)" "Bash(a; b:*)"];
             deny = ["Bash(rm -rf:*)"];
@@ -245,11 +244,7 @@ in {
       "requirements.toml" = config.environment.etc."codex/requirements.toml".source;
       "hooks.json" = source ".gemini/config/hooks.json";
       "AGENTS.md" = source ".codex/AGENTS.md";
-      "agent.toml" = source ".codex/agents/go-tester.toml";
-      "agent.md" = source ".gemini/config/agents/go-tester.md";
-      "go-style.md" = source ".gemini/config/rules/go-style.md";
-      "code-comments.md" = source ".gemini/config/rules/code-comments.md";
-      "greet" = hm.programs.codex.skills.greet;
+      "gemini-AGENTS.md" = source ".gemini/AGENTS.md";
     };
   };
 
